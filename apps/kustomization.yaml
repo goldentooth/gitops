@@ -10,4 +10,5 @@ resources:
   - mcp
   - theatre
   - pds
+  - newcombot
 patches: []

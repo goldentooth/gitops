@@ -1,0 +1,65 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: newcombot-backup
+  namespace: newcombot
+  labels:
+    app: newcombot-backup
+spec:
+  schedule: "0 * * * *"  # hourly
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: newcombot-backup
+        spec:
+          restartPolicy: OnFailure
+          initContainers:
+            - name: sqlite-backup
+              image: keinos/sqlite3:latest
+              command: ["/bin/sh", "-c"]
+              args:
+                - sqlite3 /data/newcombot.sqlite ".backup /tmp/backup/newcombot.sqlite"
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: backup-staging
+                  mountPath: /tmp/backup
+          containers:
+            - name: backup
+              image: rclone/rclone:1.68
+              command: ["/bin/sh", "/etc/backup/backup.sh"]
+              envFrom:
+                - secretRef:
+                    name: newcombot-backup-credentials
+              volumeMounts:
+                - name: config
+                  mountPath: /etc/backup
+                  readOnly: true
+                - name: backup-staging
+                  mountPath: /tmp/backup
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: newcombot-data
+            - name: config
+              configMap:
+                name: newcombot-backup-config
+                defaultMode: 0755
+            - name: backup-staging
+              emptyDir: {}

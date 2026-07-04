@@ -1,0 +1,11 @@
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: newcombot
+  namespace: flux-system
+spec:
+  image: ghcr.io/goldentooth/newcombot
+  interval: 1m
+  secretRef:
+    name: ghcr-pull-secret

@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goldentooth-newcombot
+  namespace: newcombot
+  labels:
+    app: goldentooth-newcombot
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # single-writer SQLite on a RWO PVC — never run two pods at once
+  selector:
+    matchLabels:
+      app: goldentooth-newcombot
+  template:
+    metadata:
+      labels:
+        app: goldentooth-newcombot
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: fix-permissions
+          image: busybox:1.37
+          command: ["sh", "-c", "chown -R 1000:1000 /data"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              add: ["CHOWN", "FOWNER"]
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: goldentooth-newcombot
+          image: ghcr.io/goldentooth/newcombot:1-0000000000000000000000000000000000000000 # {"$imagepolicy": "flux-system:newcombot"}
+          imagePullPolicy: Always
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: DB_PATH
+              value: "/data/newcombot.sqlite"
+            - name: PORT
+              value: "8080"
+            - name: BLUESKY_SERVICE
+              value: "https://bsky.social"
+            - name: BLUESKY_HANDLE
+              valueFrom:
+                secretKeyRef:
+                  name: newcombot-secrets
+                  key: bluesky-handle
+            - name: BLUESKY_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: newcombot-secrets
+                  key: bluesky-app-password
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: newcombot-data
