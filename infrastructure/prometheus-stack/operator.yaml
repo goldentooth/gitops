@@ -112,10 +112,12 @@ spec:
                 requests:
                   storage: 1Gi
 
+        # 128Mi got it OOMKilled on 2026-10-29 while it was chewing on a
+        # backlog of ntfy notifications; it then sat dead for a month.
         resources:
           limits:
             cpu: 100m
-            memory: 128Mi
+            memory: 256Mi
           requests:
             cpu: 50m
             memory: 64Mi
