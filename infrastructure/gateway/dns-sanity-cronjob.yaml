@@ -17,6 +17,11 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      # Hard cap on a run. Without it, a single `apk add` that stalled on
+      # 2026-06-17 sat there for 166 days, and concurrencyPolicy: Forbid
+      # meant no check ran in all that time. A watchdog needs a watchdog.
+      activeDeadlineSeconds: 180
+      backoffLimit: 1
       template:
         spec:
           restartPolicy: OnFailure
@@ -28,7 +33,8 @@ spec:
                 - -c
                 - |
                   set -u
-                  apk add --no-cache bind-tools curl >/dev/null
+                  timeout 90 apk add --no-cache bind-tools curl >/dev/null || {
+                    echo "apk add failed or timed out"; exit 1; }
 
                   # Returns 0 if the IPv4 address is publicly routable, 1 if
                   # it is RFC1918 / loopback / link-local / CGNAT / unspecified.
