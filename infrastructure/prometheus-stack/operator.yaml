@@ -145,17 +145,19 @@ spec:
               # against it, instead of dumping raw JSON into the notification.
               # Decoded query params:
               #   title  = {{if eq .status "firing"}}🔥 FIRING{{else}}✅ RESOLVED{{end}}: {{.commonLabels.alertname}}
-              #   message= {{range .alerts}}{{.annotations.summary}} [{{.labels.severity}}/{{.labels.namespace}}]
-              #            {{if .annotations.description}}{{.annotations.description}}{{end}}{{end}}
+              #   message= {{range .alerts}}{{with .annotations.summary}}{{printf "%.120s" .}}{{end}} [{{.labels.severity}}/{{.labels.namespace}}]
+              #            {{with .annotations.description}}{{printf "%.280s" .}}{{end}}{{end}}
               #            {{if .truncatedAlerts}}...and {{.truncatedAlerts}} more{{end}}
+              # The printf truncation matters: ntfy refuses (400) any message that
+              # renders past its 4096-byte limit, so 8 alerts x (120+280) stays under.
               # ntfy does NOT template priority/tags, so severity/state live in the title text.
-              - url: 'http://ntfy.ntfy.svc.cluster.local/cluster-alerts?template=1&title=%7B%7Bif+eq+.status+%22firing%22%7D%7D%F0%9F%94%A5+FIRING%7B%7Belse%7D%7D%E2%9C%85+RESOLVED%7B%7Bend%7D%7D%3A+%7B%7B.commonLabels.alertname%7D%7D&message=%7B%7Brange+.alerts%7D%7D%7B%7B.annotations.summary%7D%7D+%5B%7B%7B.labels.severity%7D%7D%2F%7B%7B.labels.namespace%7D%7D%5D%0A%7B%7Bif+.annotations.description%7D%7D%7B%7B.annotations.description%7D%7D%0A%7B%7Bend%7D%7D%7B%7Bend%7D%7D%7B%7Bif+.truncatedAlerts%7D%7D...and+%7B%7B.truncatedAlerts%7D%7D+more%7B%7Bend%7D%7D'
+              - url: 'http://ntfy.ntfy.svc.cluster.local/cluster-alerts?template=1&title=%7B%7Bif+eq+.status+%22firing%22%7D%7D%F0%9F%94%A5+FIRING%7B%7Belse%7D%7D%E2%9C%85+RESOLVED%7B%7Bend%7D%7D%3A+%7B%7B.commonLabels.alertname%7D%7D&message=%7B%7Brange+.alerts%7D%7D%7B%7Bwith+.annotations.summary%7D%7D%7B%7Bprintf+%22%25.120s%22+.%7D%7D%7B%7Bend%7D%7D+%5B%7B%7B.labels.severity%7D%7D%2F%7B%7B.labels.namespace%7D%7D%5D%0A%7B%7Bwith+.annotations.description%7D%7D%7B%7Bprintf+%22%25.280s%22+.%7D%7D%0A%7B%7Bend%7D%7D%7B%7Bend%7D%7D%7B%7Bif+.truncatedAlerts%7D%7D...and+%7B%7B.truncatedAlerts%7D%7D+more%7B%7Bend%7D%7D'
                 send_resolved: true
-                # ntfy rejects a templated JSON body somewhere between 20KB and
-                # 66KB with 413 (measured 2026-11-30), so a big alert group was
-                # silently never delivered. Cap the batch; the message template
-                # ends with "...and N more" from .truncatedAlerts.
-                max_alerts: 10
+                # Two ntfy limits bite here (both measured 2026-11-30): a templated
+                # JSON body over roughly 30-66KB gets 413, and a rendered message
+                # over 4096 bytes gets 400. Either way the whole group was silently
+                # dropped. Cap the batch and truncate per alert (see template).
+                max_alerts: 8
 
     # ==================================================================
     # GRAFANA
