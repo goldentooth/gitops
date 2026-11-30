@@ -7,7 +7,6 @@ resources:
   - podinfo.yaml
   - jupyterlab.yaml
   - gatus.yaml
-  - wiz6.yaml
   - mcp
   - theatre
   - pds

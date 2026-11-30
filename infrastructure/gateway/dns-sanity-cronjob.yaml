@@ -1,6 +1,6 @@
 ---
 # Guards against the public DNS regression where a public-facing record
-# (e.g. wiz6.goldentooth.net) gets published with a private/non-routable
+# (e.g. pds.goldentooth.net) gets published with a private/non-routable
 # address - exactly what external-dns did when it advertised the MetalLB
 # VIP. Queries PUBLIC resolvers directly (1.1.1.1 / 8.8.8.8), so it sees
 # the internet's view rather than any in-cluster override, and pings ntfy
@@ -94,7 +94,7 @@ spec:
                   echo "All public records resolve to public addresses."
               env:
                 - name: NAMES
-                  value: "pds.goldentooth.net wiz6.goldentooth.net"
+                  value: "pds.goldentooth.net"
                 - name: RESOLVERS
                   value: "1.1.1.1 8.8.8.8"
                 - name: NTFY_URL
