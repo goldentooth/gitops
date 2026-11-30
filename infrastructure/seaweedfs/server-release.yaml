@@ -92,13 +92,21 @@ spec:
       nodeSelector: |
         node.kubernetes.io/disk-type: nvme
       compactionMBps: "25"
+      # 512Mi was too tight: all four volume servers were being OOMKilled
+      # 6-16x/week each (130-290 restarts apiece by 2026-11-30). Every kill
+      # yanks the data out from under the FUSE-mounted PVCs, which is what
+      # was SIGBUSing Prometheus (mmap'd head chunks), corrupting Loki's WAL
+      # ("segments are not sequential") and leaving Alertmanager with a dead
+      # subPath mount. Steady state is ~60-150Mi but compaction/vacuum and
+      # startup index loading spike well past that. The Pi 5s have 16GB;
+      # give it room.
       resources:
         requests:
           cpu: 100m
-          memory: 256Mi
+          memory: 512Mi
         limits:
           cpu: 500m
-          memory: 512Mi
+          memory: 2Gi
 
     # ================================================================
     # FILER - filesystem layer over volume servers (1 replica)
