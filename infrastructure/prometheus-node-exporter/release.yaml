@@ -9,7 +9,7 @@ spec:
   chart:
     spec:
       chart: prometheus-node-exporter
-      version: ">=4.0.0 <5.0.0"  # Adjust version as needed
+      version: "4.60.1"
       sourceRef:
         kind: HelmRepository
         name: prometheus-community

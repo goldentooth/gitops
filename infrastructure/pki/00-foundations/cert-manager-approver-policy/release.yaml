@@ -10,7 +10,7 @@ spec:
   chart:
     spec:
       chart: cert-manager-approver-policy
-      version: "0.24.x"
+      version: "v0.24.0"
       sourceRef:
         kind: HelmRepository
         name: cert-manager
