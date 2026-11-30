@@ -105,7 +105,10 @@ spec:
         storage:
           volumeClaimTemplate:
             spec:
-              disableMountSubPath: true
+              # (A stray disableMountSubPath lived here, inside the PVC spec
+              # where it is ignored. Removed rather than moved: turning it
+              # on would remount at the volume root and orphan the existing
+              # alertmanager-db/ directory of silences and notification log.)
               storageClassName: seaweedfs
               accessModes: ["ReadWriteOnce"]
               resources:
@@ -144,9 +147,15 @@ spec:
               #   title  = {{if eq .status "firing"}}🔥 FIRING{{else}}✅ RESOLVED{{end}}: {{.commonLabels.alertname}}
               #   message= {{range .alerts}}{{.annotations.summary}} [{{.labels.severity}}/{{.labels.namespace}}]
               #            {{if .annotations.description}}{{.annotations.description}}{{end}}{{end}}
+              #            {{if .truncatedAlerts}}...and {{.truncatedAlerts}} more{{end}}
               # ntfy does NOT template priority/tags, so severity/state live in the title text.
-              - url: 'http://ntfy.ntfy.svc.cluster.local/cluster-alerts?template=1&title=%7B%7Bif+eq+.status+%22firing%22%7D%7D%F0%9F%94%A5+FIRING%7B%7Belse%7D%7D%E2%9C%85+RESOLVED%7B%7Bend%7D%7D%3A+%7B%7B.commonLabels.alertname%7D%7D&message=%7B%7Brange+.alerts%7D%7D%7B%7B.annotations.summary%7D%7D+%5B%7B%7B.labels.severity%7D%7D%2F%7B%7B.labels.namespace%7D%7D%5D%0A%7B%7Bif+.annotations.description%7D%7D%7B%7B.annotations.description%7D%7D%0A%7B%7Bend%7D%7D%7B%7Bend%7D%7D'
+              - url: 'http://ntfy.ntfy.svc.cluster.local/cluster-alerts?template=1&title=%7B%7Bif+eq+.status+%22firing%22%7D%7D%F0%9F%94%A5+FIRING%7B%7Belse%7D%7D%E2%9C%85+RESOLVED%7B%7Bend%7D%7D%3A+%7B%7B.commonLabels.alertname%7D%7D&message=%7B%7Brange+.alerts%7D%7D%7B%7B.annotations.summary%7D%7D+%5B%7B%7B.labels.severity%7D%7D%2F%7B%7B.labels.namespace%7D%7D%5D%0A%7B%7Bif+.annotations.description%7D%7D%7B%7B.annotations.description%7D%7D%0A%7B%7Bend%7D%7D%7B%7Bend%7D%7D%7B%7Bif+.truncatedAlerts%7D%7D...and+%7B%7B.truncatedAlerts%7D%7D+more%7B%7Bend%7D%7D'
                 send_resolved: true
+                # ntfy rejects a templated JSON body somewhere between 20KB and
+                # 66KB with 413 (measured 2026-11-30), so a big alert group was
+                # silently never delivered. Cap the batch; the message template
+                # ends with "...and N more" from .truncatedAlerts.
+                max_alerts: 10
 
     # ==================================================================
     # GRAFANA

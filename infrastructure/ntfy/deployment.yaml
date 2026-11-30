@@ -40,8 +40,9 @@ spec:
             requests:
               cpu: 50m
               memory: 64Mi
+            # 100m had it CPU-throttled ~30% of the time under alert load.
             limits:
-              cpu: 100m
+              cpu: 300m
               memory: 128Mi
           volumeMounts:
             - name: config
