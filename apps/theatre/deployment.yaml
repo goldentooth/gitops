@@ -64,6 +64,12 @@ spec:
                 secretKeyRef:
                   name: theatre-secrets
                   key: openai-api-key
+            # Claude model for every character that does not name its own. Pinned here so
+            # it can be changed without rebuilding Theatre: Anthropic retires model IDs, and
+            # the old built-in default (claude-sonnet-4-20250514, retired 2026-06-15) left
+            # LLM calls failing with 404 until 2026-12-01.
+            - name: THEATRE_CLAUDE_MODEL
+              value: "claude-sonnet-5-5"
             - name: THEATRE_POLL_INTERVAL_SECS
               value: "1800"
             - name: THEATRE_READING_FEED_URL
