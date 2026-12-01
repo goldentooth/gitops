@@ -1,0 +1,15 @@
+---
+# Model store. Everything in here can be pulled again, so the default local-path
+# class (reclaimPolicy Delete, on velaryon's 929 GB root disk) is the right fit.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ollama-models
+  namespace: ollama
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 200Gi

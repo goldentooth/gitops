@@ -1,0 +1,101 @@
+---
+# Ollama: serves small local models for the agent experiments (the SRE-agent gym's
+# "how small can a model be and still debug Kubernetes" ladder).
+#
+# Hardware reality: velaryon has ONE RTX 2070 SUPER with 8 GB of VRAM. The node
+# advertises nvidia.com/gpu: 4 only because of time-slicing (infrastructure/nvidia),
+# and time-slicing does not partition memory: this pod and JupyterLab share the
+# same 8 GB. Roughly, a model up to ~8B parameters at 4-bit quantisation fits on
+# the card; anything larger spills to CPU and crawls.
+#
+# No auth, so there is no HTTPRoute. Reach it in-cluster at
+#   http://ollama.ollama.svc.cluster.local:11434   (OpenAI-compatible under /v1)
+# or from a laptop with: kubectl -n ollama port-forward svc/ollama 11434
+#
+# Pull a model: kubectl -n ollama exec deploy/ollama -- ollama pull <name>
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  namespace: ollama
+  labels:
+    app: ollama
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce and there is one GPU: never run two at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ollama
+  template:
+    metadata:
+      labels:
+        app: ollama
+    spec:
+      runtimeClassName: nvidia
+
+      nodeSelector:
+        role: gpu
+
+      tolerations:
+        - key: gpu
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+        - key: platform
+          operator: Equal
+          value: "x86"
+          effect: NoSchedule
+
+      containers:
+        - name: ollama
+          image: ollama/ollama:0.40.19
+          ports:
+            - name: http
+              containerPort: 11434
+              protocol: TCP
+          env:
+            - name: OLLAMA_HOST
+              value: "0.0.0.0:11434"
+            # Unload a model after 5 idle minutes so JupyterLab can have the VRAM.
+            - name: OLLAMA_KEEP_ALIVE
+              value: "5m"
+            # One model in memory, one request at a time: 8 GB leaves no room for more,
+            # and benchmark timings stay comparable.
+            - name: OLLAMA_MAX_LOADED_MODELS
+              value: "1"
+            - name: OLLAMA_NUM_PARALLEL
+              value: "1"
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,utility"
+          resources:
+            requests:
+              cpu: "1"
+              memory: "2Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              # JupyterLab may take up to 24Gi of the node's 32Gi; stay small.
+              memory: "12Gi"
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: models
+              mountPath: /root/.ollama
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: ollama-models

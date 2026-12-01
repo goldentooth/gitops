@@ -6,6 +6,7 @@ resources:
   - metallb.yaml
   - podinfo.yaml
   - jupyterlab.yaml
+  - ollama.yaml
   - gatus.yaml
   - mcp
   - theatre
