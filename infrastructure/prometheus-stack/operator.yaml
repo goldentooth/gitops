@@ -67,16 +67,33 @@ spec:
     # ==================================================================
     prometheus:
       prometheusSpec:
+        # TSDB lives on node-local NVMe, not SeaweedFS. Prometheus memory-maps its chunk
+        # files, and the SeaweedFS FUSE mount (weed 4.25) answered interrupted reads with
+        # EIO, which becomes SIGBUS on a page fault: 115 crashes between June and
+        # December 2026, each in tsdb/chunks.(*ChunkDiskMapper).Chunk. Prometheus's docs
+        # ask for a local POSIX filesystem. Moved 2026-12-01 with history copied across.
         storageSpec:
           disableMountSubPath: true
           volumeClaimTemplate:
             spec:
-              storageClassName: seaweedfs
+              storageClassName: local-path-nvme
               accessModes: ["ReadWriteOnce"]
               resources:
                 requests:
                   storage: 16Gi
         retention: 7d
+
+        # local-path-nvme volumes exist only on the Pi 5 nodes. The existing volume pins
+        # the pod to its node (oakheart) anyway; this keeps a rebuilt volume from being
+        # requested on a node that has no NVMe, where the pod would hang Pending.
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: [manderly, norcross, oakheart, payne]
 
         # Resources for Prometheus pods
         # Memory bumped from 2Gi after sustained OOMKills: 24h working-set peak
