@@ -82,6 +82,19 @@ spec:
     singleBinary:
       replicas: 1
 
+      # local-path-nvme volumes exist only on the Pi 5 nodes. The existing volume pins
+      # the pod to its node anyway; this keeps a rebuilt volume from being requested on
+      # a node with no NVMe. It replaces the chart's default pod anti-affinity, which
+      # does nothing for a single replica.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [manderly, norcross, oakheart, payne]
+
       resources:
         limits:
           cpu: 250m
@@ -90,9 +103,14 @@ spec:
           cpu: 100m
           memory: 256Mi
 
+      # Loki's data lives on node-local NVMe, not SeaweedFS. The SeaweedFS FUSE mount
+      # (weed 4.25) answered interrupted reads with EIO; Loki's volume showed the same
+      # "context canceled" read errors that were crashing Prometheus, and its WAL had
+      # already been corrupted once ("segments are not sequential", down June-Nov 2026).
+      # Moved 2026-12-01 with the data copied across. The volume is on payne.
       persistence:
         enabled: true
-        storageClass: seaweedfs
+        storageClass: local-path-nvme
         size: 16Gi
         # The chart defaults these to Delete for single-binary, which means
         # `kubectl scale sts monitoring-loki --replicas=0` deletes the PVC,
