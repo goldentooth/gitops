@@ -38,7 +38,7 @@ spec:
               mountPath: /data
       containers:
         - name: goldentooth-newcombot
-          image: ghcr.io/goldentooth/newcombot:1-0000000000000000000000000000000000000000 # {"$imagepolicy": "flux-system:newcombot"}
+          image: ghcr.io/goldentooth/newcombot:1-1007ad6a35ee4cd1ac8ddb54a6728581bf630781 # {"$imagepolicy": "flux-system:newcombot"}
           imagePullPolicy: Always
           securityContext:
             runAsNonRoot: true
@@ -53,8 +53,11 @@ spec:
               value: "/data/newcombot.sqlite"
             - name: PORT
               value: "8080"
+            # The bot's account lives on our own PDS (newcombot.pds.goldentooth.net), not
+            # bsky.social. The public URL is used on purpose: after login the atproto client
+            # switches to the endpoint in the account's DID document, which is this URL anyway.
             - name: BLUESKY_SERVICE
-              value: "https://bsky.social"
+              value: "https://pds.goldentooth.net"
             - name: BLUESKY_HANDLE
               valueFrom:
                 secretKeyRef:

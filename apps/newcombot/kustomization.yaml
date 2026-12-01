@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - secret.sops.yaml
+  - pull-secret.sops.yaml
   - backup-secret.sops.yaml
   - pvc.yaml
   - deployment.yaml
