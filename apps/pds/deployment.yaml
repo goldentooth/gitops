@@ -46,8 +46,14 @@ spec:
               value: "did:plc:ar7c4by46qjdydhdevvrndac"
             - name: PDS_CRAWLERS
               value: "https://bsky.network"
+            # Sign-up needs an invite code. With open registration, spammers created 1,036
+            # accounts here between 2026-05-27 and 2026-12-01, and the Bluesky relay began
+            # throttling every new account on this host. Mint a code with the admin password:
+            #   POST /xrpc/com.atproto.server.createInviteCode  {"useCount": 1}
+            # Theatre's provisioning (theatre/src/provisioning.rs) sends no invite code yet,
+            # so new characters cannot be created until it does.
             - name: PDS_INVITE_REQUIRED
-              value: "false"
+              value: "true"
             - name: PDS_JWT_SECRET
               valueFrom:
                 secretKeyRef:
