@@ -52,3 +52,21 @@ spec:
       target:
         kind: ConfigMap
         name: local-path-config
+
+    # Patch 3: keep the namespace privileged.
+    # The upstream manifest ships its own Namespace, which targetNamespace renames to
+    # ours. This Kustomization then owns it and strips the pod-security labels set in
+    # namespace.yaml, so the provisioner's helper pod (which mounts a hostPath to
+    # create the volume directory) is rejected: `violates PodSecurity "baseline"`.
+    # Found 2026-12-01 when the first local-path-nvme volume failed to provision.
+    - patch: |-
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: local-path-storage
+          labels:
+            pod-security.kubernetes.io/enforce: privileged
+            pod-security.kubernetes.io/audit: privileged
+            pod-security.kubernetes.io/warn: privileged
+      target:
+        kind: Namespace
