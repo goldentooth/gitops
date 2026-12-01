@@ -1,0 +1,24 @@
+---
+# Kustomization for NVMe local-path provisioner
+# Deploys a separate provisioner instance for NVMe storage
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # Namespace with PodSecurity privileges
+  - namespace.yaml
+
+  # GitRepository source (same upstream as SD provisioner)
+  - source.yaml
+
+  # Flux Kustomization with patches for NVMe provisioner
+  - kustomization-deploy.yaml
+
+  # Our custom ConfigMap with NVMe node paths
+  - configmap.yaml
+
+  # StorageClass pointing to rancher.io/local-path-nvme
+  - storageclass.yaml
+
+  # Explicit ClusterRoleBinding for this provisioner
+  - rbac-fix.yaml

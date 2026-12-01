@@ -11,6 +11,7 @@ resources:
   - pki
   - local-path-provisioner
   - local-path-usb-provisioner
+  - local-path-nvme-provisioner
   - prometheus-stack
   - prometheus-node-exporter
   - prometheus-blackbox-exporter

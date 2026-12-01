@@ -1,0 +1,31 @@
+---
+# StorageClass for node-local storage on the Pi 5 NVMe drives.
+#
+# Use this for workloads that memory-map their data or need real POSIX semantics
+# (Prometheus TSDB, databases). The `seaweedfs` class is a FUSE mount: its `weed mount`
+# (4.25) answered signal-interrupted reads with EIO, which turns a page fault on an
+# mmapped file into SIGBUS. That crashed Prometheus 115 times between June and
+# December 2026. The default `local-path` class would put the data on the SD card.
+#
+# Trade-off: a volume lives on one node. If that node is down, so is the workload.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-path-nvme
+  labels:
+    app.kubernetes.io/name: local-path-provisioner
+    app.kubernetes.io/component: nvme-storage
+# Separate provisioner instance from `local-path` (SD card) and `local-path-usb`.
+provisioner: rancher.io/local-path-nvme
+
+# Retain, not Delete: deleting a PVC must never take the data with it. The Loki volume
+# was lost on 2026-11-30 through a Delete policy. A released PV and its directory have
+# to be removed by hand.
+reclaimPolicy: Retain
+
+# The volume is created on whichever node the first pod lands on, so pods using this
+# class must be restricted to the Pi 5 nodes (see the ConfigMap).
+volumeBindingMode: WaitForFirstConsumer
+
+# local-path does not enforce sizes; expansion only updates the recorded number.
+allowVolumeExpansion: true
