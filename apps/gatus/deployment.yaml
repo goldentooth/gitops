@@ -18,6 +18,15 @@ spec:
       labels:
         app: gatus
     spec:
+      # local-path-nvme volumes exist only on the Pi 5 nodes (see pvc.yaml).
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [manderly, norcross, oakheart, payne]
       containers:
         - name: gatus
           image: twinproduction/gatus:v5.16.0
@@ -56,4 +65,4 @@ spec:
             name: gatus-config
         - name: data
           persistentVolumeClaim:
-            claimName: gatus-data
+            claimName: gatus-data-nvme

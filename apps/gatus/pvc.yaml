@@ -1,13 +1,19 @@
 ---
+# Gatus keeps its history in SQLite, and SQLite needs real file locks and a
+# memory-mapped -shm file for its write-ahead log. On the SeaweedFS FUSE mount the
+# WAL stopped being checkpointed: by 2026-12-01 the database was 446 KB and its WAL
+# 7.6 GB. So this lives on node-local NVMe, started empty (the history was not worth
+# carrying over). The claim was renamed from gatus-data because a claim's storage
+# class cannot be changed in place.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: gatus-data
+  name: gatus-data-nvme
   namespace: gatus
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: seaweedfs
+  storageClassName: local-path-nvme
   resources:
     requests:
       storage: 1Gi

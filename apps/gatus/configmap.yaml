@@ -82,15 +82,6 @@ data:
         alerts:
           - type: ntfy
 
-      - name: Tempo
-        group: cluster
-        url: http://monitoring-tempo.monitoring.svc.cluster.local:3200/ready
-        interval: 2m
-        conditions:
-          - "[STATUS] == 200"
-        alerts:
-          - type: ntfy
-
       - name: Docker Registry
         group: cluster
         url: https://docker-registry.docker-registry.svc.cluster.local/v2/

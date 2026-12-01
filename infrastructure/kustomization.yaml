@@ -19,7 +19,6 @@ resources:
   - falco
   - docker-registry
   - loki
-  - tempo
   - alloy
   - netboot
   - ntfy
@@ -28,7 +27,6 @@ resources:
   - gateway
   - nic-watchdog
   - metrics-server
-  - nats
   - forgejo
   - reloader
 patches:
