@@ -16,7 +16,6 @@ resources:
   - prometheus-node-exporter
   - prometheus-blackbox-exporter
   - chaos-mesh
-  - falco
   - docker-registry
   - loki
   - alloy
@@ -27,6 +26,5 @@ resources:
   - gateway
   - nic-watchdog
   - metrics-server
-  - forgejo
   - reloader
 patches:
