@@ -15,7 +15,16 @@ spec:
   chart:
     spec:
       chart: seaweedfs-csi-driver
-      version: 0.2.19
+      # 0.2.48 ships seaweedfs-mount v1.4.41, which embeds weed 4.56. Note that the
+      # `weed mount` binary comes from THIS chart's mount image, not from the SeaweedFS
+      # server chart. 0.2.19 (v1.4.13) embedded weed 4.25, whose mount answered
+      # signal-interrupted reads with EIO; that became SIGBUS in anything that
+      # memory-maps files (fixed upstream in weed 4.55, seaweedfs PR #12723).
+      #
+      # Upgrading: the mount DaemonSet is OnDelete, and restarting a mount pod kills
+      # every FUSE mount on that node. Scale the consumers of seaweedfs volumes to zero
+      # first, then delete the mount pods, then scale back up. See clog 111.
+      version: 0.2.48
       sourceRef:
         kind: HelmRepository
         name: seaweedfs-csi-driver
@@ -37,7 +46,7 @@ spec:
 
     driverName: seaweedfs-csi-driver
 
-    # Chart 0.2.12 appVersion is v1.4.5, so image tags default correctly.
+    # Image tags default to the chart's appVersion (0.2.48 -> v1.4.41).
     # image and tag are separate values — don't include tag in image field.
     seaweedfsCsiPlugin:
       image: chrislusf/seaweedfs-csi-driver
