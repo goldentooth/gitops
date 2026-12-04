@@ -3,6 +3,22 @@
 # `forward goldentooth.net 192.168.1.1` (the LAN/UniFi resolver) ahead of the
 # public catch-all: *.goldentooth.net records point at internal IPs and resolving
 # them via public 8.8.8.8/1.1.1.1 was unreliable under load. See clog 115.
+#
+# Two further deviations (2026-12-03) keep in-cluster traffic working when the
+# internet uplink is down, which it was for three hours on 2026-12-02:
+#
+#   1. Split horizon for the PDS. pds.goldentooth.net and *.pds.goldentooth.net are
+#      the only routed names whose public record is the house's WAN address, so pods
+#      talking to the PDS (Theatre, newcombot) went out to the router and back in.
+#      The `template` blocks answer those names with the gateway's LAN address
+#      instead. The AAAA block returns an empty NOERROR so clients do not wait on a
+#      forwarded AAAA lookup. Other record types (TXT etc.) still go upstream.
+#      10.4.11.1 is the Cilium gateway's LoadBalancer IP (gateway/cilium-gateway-goldentooth).
+#
+#   2. `serve_stale 24h immediate`. When the upstream resolver cannot answer, a name
+#      that was resolved in the last 24h is answered from the expired cache entry
+#      (and refreshed in the background). A name this replica has not seen in that
+#      time still fails; this is a cushion for names in regular use, not a zone copy.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -25,6 +41,16 @@ data:
             fallthrough in-addr.arpa ip6.arpa
             ttl 30
         }
+        template IN A goldentooth.net {
+            match "^(.+\.)?pds\.goldentooth\.net\.$"
+            answer "{{ .Name }} 30 IN A 10.4.11.1"
+            fallthrough
+        }
+        template IN AAAA goldentooth.net {
+            match "^(.+\.)?pds\.goldentooth\.net\.$"
+            rcode NOERROR
+            fallthrough
+        }
         forward goldentooth.net 192.168.1.1
         forward . 8.8.8.8 1.1.1.1 {
            max_concurrent 1000
@@ -32,6 +58,7 @@ data:
         cache 30 {
            disable success cluster.local
            disable denial cluster.local
+           serve_stale 24h immediate
         }
         loop
         reload
