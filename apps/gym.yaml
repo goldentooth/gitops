@@ -1,0 +1,19 @@
+---
+# Flux Kustomization for the SRE-agent gym: local models (served by Ollama) try
+# to diagnose faults injected into the gym-sandbox namespace. See apps/gym/gym.py.
+# No targetNamespace: the app spans two namespaces (gym and gym-sandbox).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gym
+  namespace: flux-system
+spec:
+  interval: 30m0s
+  path: ./apps/gym
+  prune: true
+  retryInterval: 2m0s
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  timeout: 5m0s
+  wait: true

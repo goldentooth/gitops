@@ -1,0 +1,40 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gym-runner
+  namespace: gym
+---
+# The runner builds and tears down scenarios, so it needs write access, but only
+# inside the sandbox and only to the kinds a scenario uses. It has no rights
+# anywhere else in the cluster. The model itself gets less still: gym.py offers
+# it read-only functions over these same kinds.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gym-runner
+  namespace: gym-sandbox
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, configmaps, endpoints, events]
+    verbs: [get, list, create, delete]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list, create, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gym-runner
+  namespace: gym-sandbox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gym-runner
+subjects:
+  - kind: ServiceAccount
+    name: gym-runner
+    namespace: gym

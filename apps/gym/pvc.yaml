@@ -1,0 +1,16 @@
+---
+# Transcripts and summaries, one directory per run. Plain JSON files, but kept on
+# node-local NVMe with the other small stateful things; nothing here needs to be
+# shared between nodes.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gym-runs
+  namespace: gym
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path-nvme
+  resources:
+    requests:
+      storage: 2Gi

@@ -1,0 +1,18 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - rbac.yaml
+  - pvc.yaml
+  - cronjob.yaml
+# The runner is two Python files mounted into a stock python image, so changing
+# the harness or adding a scenario is a git push with no image build. The
+# generated name carries a content hash, and kustomize rewrites the CronJob's
+# reference to it, so each run uses the code that was in git when it started.
+configMapGenerator:
+  - name: gym-code
+    namespace: gym
+    files:
+      - gym.py
+      - scenarios.py

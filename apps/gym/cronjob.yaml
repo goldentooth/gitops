@@ -1,0 +1,59 @@
+---
+# A CronJob that never fires on its own (suspend: true). It exists as a template
+# that Flux can manage; a Job is immutable and would fight Flux on every change.
+# Start a run with:
+#
+#   kubectl -n gym create job --from=cronjob/gym run-$(date +%s)
+#   kubectl -n gym logs -f job/run-<n>
+#
+# To run a subset, copy the Job and set MODELS / SCENARIOS, or edit them here.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: gym
+  namespace: gym
+spec:
+  schedule: "0 0 1 1 *"
+  suspend: true
+  concurrencyPolicy: Forbid   # two runs would trample each other's sandbox
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 0           # a failed run is a result, not something to retry
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          serviceAccountName: gym-runner
+          restartPolicy: Never
+          # local-path-nvme volumes exist only on the Pi 5 nodes.
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values: [manderly, norcross, oakheart, payne]
+          containers:
+            - name: gym
+              image: python:3.13-slim
+              command: ["python", "-u", "/gym/gym.py"]
+              env:
+                - name: MODELS
+                  value: "llama3.2:1b,llama3.2:3b,qwen2.5:7b"
+                - name: SCENARIOS
+                  value: "all"
+                - name: MAX_TURNS
+                  value: "12"
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 256Mi}
+              volumeMounts:
+                - {name: code, mountPath: /gym}
+                - {name: runs, mountPath: /runs}
+          volumes:
+            - name: code
+              configMap: {name: gym-code}
+            - name: runs
+              persistentVolumeClaim: {claimName: gym-runs}

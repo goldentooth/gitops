@@ -1,0 +1,16 @@
+---
+# Where the runner Job lives.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gym
+---
+# Where the faults live. Everything in here is created and deleted by the runner
+# on every attempt; do not put anything in it that should survive. It holds
+# nothing between runs.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gym-sandbox
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
