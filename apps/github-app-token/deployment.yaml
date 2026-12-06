@@ -1,0 +1,117 @@
+---
+# The GitHub App token service (source: goldentooth/github-app-token). Holds
+# the Downdelving App's key and mints one-hour installation tokens, only for
+# clients with a step-ca certificate whose CN is in ALLOWED_CLIENTS (RFD 0014,
+# N1 and N3). The server certificate is re-read on renewal; a new App key or
+# client CA needs `kubectl -n github-app-token rollout restart deploy/github-app-token`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: github-app-token
+  namespace: github-app-token
+  labels:
+    app: github-app-token
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: github-app-token
+  template:
+    metadata:
+      labels:
+        app: github-app-token
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      # No Kubernetes API access and no injected service env: it needs neither.
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: github-app-token
+          image: ghcr.io/goldentooth/github-app-token:0-0000000000000000000000000000000000000000 # {"$imagepolicy": "flux-system:github-app-token"}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: APP_ID
+              value: "6087882"
+            - name: INSTALLATION_OWNER
+              value: downdelving
+            # Comma-separated certificate Common Names allowed to mint. The
+            # .goldentooth.net suffix is because step-ca's x509 policy signs
+            # nothing else (infrastructure/pki/00-foundations/step-ca).
+            - name: ALLOWED_CLIENTS
+              value: downdelving-mac.goldentooth.net
+            - name: KEY_FILE
+              value: /etc/github-app/private-key.pem
+            - name: CLIENT_CA_FILE
+              value: /etc/client-ca/root_ca.crt
+            - name: TLS_CERT_FILE
+              value: /etc/tls/tls.crt
+            - name: TLS_KEY_FILE
+              value: /etc/tls/tls.key
+            - name: LISTEN_ADDR
+              value: ":8443"
+            - name: HEALTH_ADDR
+              value: ":8081"
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            # Plain-HTTP health for the kubelet only; the Service does not expose it.
+            - name: health
+              containerPort: 8081
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 10
+          volumeMounts:
+            - name: app-key
+              mountPath: /etc/github-app
+              readOnly: true
+            - name: tls
+              mountPath: /etc/tls
+              readOnly: true
+            - name: client-ca
+              mountPath: /etc/client-ca
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+      volumes:
+        - name: app-key
+          secret:
+            secretName: github-app-key
+            defaultMode: 0440
+            items:
+              - key: private-key.pem
+                path: private-key.pem
+        - name: tls
+          secret:
+            secretName: github-app-token-tls
+            defaultMode: 0440
+        - name: client-ca
+          configMap:
+            name: github-app-token-client-ca

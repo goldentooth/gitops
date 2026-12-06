@@ -1,0 +1,8 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: github-app-token
+  labels:
+    # The pod meets the restricted profile; enforce it so nothing laxer lands here.
+    pod-security.kubernetes.io/enforce: restricted

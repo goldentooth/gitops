@@ -13,4 +13,5 @@ resources:
   - theatre
   - pds
   - newcombot
+  - github-app-token
 patches: []

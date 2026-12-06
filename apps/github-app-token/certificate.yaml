@@ -1,0 +1,24 @@
+---
+# Server certificate for the token service, issued by step-ca like the
+# registry's. 24h, renewed at 16h; the service re-reads the files at most once
+# a minute, so a renewal needs no restart.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: github-app-token-tls
+  namespace: github-app-token
+spec:
+  secretName: github-app-token-tls
+  revisionHistoryLimit: 3
+  duration: 24h
+  renewBefore: 8h
+  subject:
+    organizations:
+      - Goldentooth
+  commonName: github-app-token.goldentooth.net
+  dnsNames:
+    - github-app-token.goldentooth.net
+  issuerRef:
+    name: step-ca
+    kind: StepClusterIssuer
+    group: certmanager.step.sm

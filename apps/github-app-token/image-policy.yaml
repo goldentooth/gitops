@@ -1,0 +1,15 @@
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: github-app-token
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: github-app-token
+  policy:
+    numerical:
+      order: asc
+  filterTags:
+    pattern: '^(?P<num>[0-9]+)-[a-f0-9]+$'
+    extract: '$num'
