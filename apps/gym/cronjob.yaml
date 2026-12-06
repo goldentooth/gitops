@@ -21,7 +21,7 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 0           # a failed run is a result, not something to retry
-      activeDeadlineSeconds: 7200
+      activeDeadlineSeconds: 14400
       template:
         spec:
           serviceAccountName: gym-runner
@@ -46,6 +46,10 @@ spec:
                   value: "all"
                 - name: MAX_TURNS
                   value: "12"
+                # Five attempts per cell, so the table reports pass rates.
+                # 3 models x 7 scenarios x 5 is about 80 minutes.
+                - name: REPEATS
+                  value: "5"
               resources:
                 requests: {cpu: 50m, memory: 64Mi}
                 limits: {memory: 256Mi}

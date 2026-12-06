@@ -21,6 +21,10 @@ Environment:
   MODELS       comma-separated Ollama tags
   SCENARIOS    comma-separated names, or "all"
   MAX_TURNS    model turns per attempt         (default 12)
+  REPEATS      attempts per (model, scenario)  (default 1). One attempt is one
+               sample: the same model on the same fault can pass or fail from
+               run to run, because pod names and event order differ on every
+               build. Each repeat also uses a different sampling seed.
   SANDBOX_NS   namespace the faults live in    (default gym-sandbox)
   RUNS_DIR     where transcripts are written   (default /runs)
   K8S_API      API server; an http:// URL (kubectl proxy) skips auth, for
@@ -42,6 +46,7 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://ollama.ollama.svc:11434")
 MODELS = [m for m in os.environ.get("MODELS", "llama3.2:1b,llama3.2:3b,qwen2.5:7b").split(",") if m]
 WANTED = os.environ.get("SCENARIOS", "all")
 MAX_TURNS = int(os.environ.get("MAX_TURNS", "12"))
+REPEATS = int(os.environ.get("REPEATS", "1"))
 NS = os.environ.get("SANDBOX_NS", "gym-sandbox")
 RUNS_DIR = os.environ.get("RUNS_DIR", "/runs")
 K8S_API = os.environ.get("K8S_API", "https://kubernetes.default.svc")
@@ -244,9 +249,9 @@ SYSTEM = (
 
 # -------------------------------------------------------------------- the run
 
-def chat(model, messages):
+def chat(model, messages, seed):
     body = {"model": model, "messages": messages, "tools": TOOL_SCHEMAS, "stream": False,
-            "options": {"temperature": 0, "seed": 1, "num_ctx": 8192}}
+            "options": {"temperature": 0, "seed": seed, "num_ctx": 8192}}
     req = urllib.request.Request(OLLAMA_URL + "/api/chat", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=600) as resp:  # first call also loads the model
@@ -264,7 +269,7 @@ def grade(scenario, answer):
     return "located-only" if located else ("explained-only" if explained else "wrong")
 
 
-def attempt(model, name, scenario):
+def attempt(model, name, scenario, repeat):
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": f"Namespace: {NS}. Reported symptom: {scenario['symptom']}"}]
     answer, tool_calls, tokens, started = None, 0, 0, time.time()
@@ -275,7 +280,7 @@ def attempt(model, name, scenario):
             messages.append({"role": "user", "content": "This is your last turn. Call submit_diagnosis now "
                              "with your best answer."})
         try:
-            resp = chat(model, messages)
+            resp = chat(model, messages, seed=repeat)
         except Exception as e:  # a model that cannot do tool calls returns HTTP 400
             log(f"    turn {turn}: model call failed: {e}")
             messages.append({"role": "error", "content": str(e)})
@@ -315,7 +320,7 @@ def attempt(model, name, scenario):
     verdict = grade(scenario, answer)
     log(f"  => {verdict}  ({turn} turns, {tool_calls} tool calls, {int(time.time() - started)}s)"
         + (f"  answer: {json.dumps(answer)[:300]}" if answer else ""))
-    return {"model": model, "scenario": name, "verdict": verdict, "answer": answer, "turns": turn,
+    return {"model": model, "scenario": name, "repeat": repeat, "verdict": verdict, "answer": answer, "turns": turn,
             "tool_calls": tool_calls, "output_tokens": tokens, "seconds": int(time.time() - started),
             "transcript": messages}
 
@@ -328,21 +333,22 @@ def main():
     run_id = time.strftime("%Y%m%d-%H%M%S")
     out_dir = os.path.join(RUNS_DIR, run_id)
     os.makedirs(out_dir, exist_ok=True)
-    log(f"gym run {run_id}: models={MODELS} scenarios={names} max_turns={MAX_TURNS}")
+    log(f"gym run {run_id}: models={MODELS} scenarios={names} max_turns={MAX_TURNS} repeats={REPEATS}")
     results = []
     # Models on the outer loop: Ollama holds one model in GPU memory at a time, and
     # swapping models costs more than rebuilding a scenario. The scenario is rebuilt
     # for every attempt so each model starts from the same fresh fault.
     for model in MODELS:
         for name in names:
-            log(f"\n== {model} / {name}")
-            clean_sandbox()
-            build(SCENARIOS[name])
-            r = attempt(model, name, SCENARIOS[name])
-            results.append(r)
-            fname = re.sub(r"[^A-Za-z0-9.]+", "-", model) + "__" + name + ".json"
-            with open(os.path.join(out_dir, fname), "w") as f:
-                json.dump(r, f, indent=1)
+            for repeat in range(1, REPEATS + 1):
+                log(f"\n== {model} / {name} / attempt {repeat} of {REPEATS}")
+                clean_sandbox()
+                build(SCENARIOS[name])
+                r = attempt(model, name, SCENARIOS[name], repeat)
+                results.append(r)
+                fname = f"{re.sub(r'[^A-Za-z0-9.]+', '-', model)}__{name}__r{repeat}.json"
+                with open(os.path.join(out_dir, fname), "w") as f:
+                    json.dump(r, f, indent=1)
     clean_sandbox()
 
     summary = [{k: v for k, v in r.items() if k != "transcript"} for r in results]
@@ -350,12 +356,12 @@ def main():
         json.dump(summary, f, indent=1)
     width = max(len(n) for n in names) + 2
     log("\n" + "scenario".ljust(width) + "".join(m.ljust(16) for m in MODELS))
+    def passes(model, name=None):
+        rs = [r for r in results if r["model"] == model and name in (None, r["scenario"])]
+        return f"{sum(1 for r in rs if r['verdict'] == 'pass')}/{len(rs)}"
     for name in names:
-        row = {r["model"]: r["verdict"] for r in results if r["scenario"] == name}
-        log(name.ljust(width) + "".join(row.get(m, "-").ljust(16) for m in MODELS))
-    log("passes".ljust(width) + "".join(
-        f"{sum(1 for r in results if r['model'] == m and r['verdict'] == 'pass')}/{len(names)}".ljust(16)
-        for m in MODELS))
+        log(name.ljust(width) + "".join(passes(m, name).ljust(16) for m in MODELS))
+    log("passes".ljust(width) + "".join(passes(m).ljust(16) for m in MODELS))
     log(f"\ntranscripts: {out_dir}")
 
 
