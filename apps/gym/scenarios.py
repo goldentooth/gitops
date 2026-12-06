@@ -124,4 +124,51 @@ SCENARIOS = {
         "explain": r"probe|liveness|8081",
         "settle": 45,
     },
+
+    # ---- Two-hop faults: the symptom shows in one object, the cause is in another.
+
+    # Pods are healthy and the Service has endpoints, but it forwards to a port
+    # nothing listens on.
+    "wrong-target-port": {
+        "symptom": "The `client` application reports that its requests to `web` fail.",
+        "manifests": [
+            WEB, CLIENT,
+            {"apiVersion": "v1", "kind": "Service", "metadata": {"name": "web"},
+             "spec": {"selector": {"app": "web"}, "ports": [{"port": 8080, "targetPort": 8081}]}},
+        ],
+        "culprits": [("services", "web")],
+        "explain": r"target ?port|8081",
+        "settle": 30,
+    },
+    # Everything about `web` and its Service is right; a policy on `web` admits
+    # only pods labelled app=frontend, and the client is app=client.
+    "ingress-policy": {
+        "symptom": "The `client` application reports that its requests to `web` fail.",
+        "manifests": [
+            WEB, WEB_SVC, CLIENT,
+            {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy",
+             "metadata": {"name": "web-ingress"},
+             "spec": {"podSelector": {"matchLabels": {"app": "web"}}, "policyTypes": ["Ingress"],
+                      "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "frontend"}}}]}]}},
+        ],
+        "culprits": [("networkpolicies", "web-ingress")],
+        "explain": r"frontend|label|selector|only allow|not (allowed|permitted)",
+        "settle": 30,
+    },
+    # The server takes its port from a ConfigMap, and the ConfigMap says 8081.
+    # The Deployment and Service both look correct on their own. Either the
+    # ConfigMap value or the Service's target port can fairly be called the fix.
+    "configmap-wrong-port": {
+        "symptom": "The `client` application reports that its requests to `web` fail.",
+        "manifests": [
+            configmap("web-config", {"PORT": "8081"}),
+            deployment("web", ["sh", "-c", "echo ok > /tmp/index.html; exec httpd -f -p ${PORT:-8080} -h /tmp"],
+                       extra={"envFrom": [{"configMapRef": {"name": "web-config"}}]}),
+            WEB_SVC, CLIENT,
+        ],
+        "culprits": [("configmaps", "web-config"), ("services", "web")],
+        # The number itself: "port" alone matched an answer about NodePort.
+        "explain": r"8081",
+        "settle": 30,
+    },
 }
