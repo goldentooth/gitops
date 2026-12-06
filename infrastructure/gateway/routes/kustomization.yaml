@@ -13,3 +13,4 @@ resources:
   - mcp.yaml
   - pds.yaml
   - theatre.yaml
+  - gym.yaml

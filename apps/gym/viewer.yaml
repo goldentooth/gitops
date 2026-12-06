@@ -1,0 +1,56 @@
+---
+# Web viewer for gym transcripts (apps/gym/viewer.py), at https://gym.goldentooth.net.
+# It mounts the runs volume read-only. The volume is node-local and ReadWriteOnce,
+# which allows several pods on the same node; the volume's own node affinity puts
+# this pod and every run on that node.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gym-viewer
+  namespace: gym
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: gym-viewer}
+  template:
+    metadata:
+      labels: {app: gym-viewer}
+    spec:
+      automountServiceAccountToken: false   # it reads files; it never talks to the API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: viewer
+          image: python:3.13-slim
+          command: ["python", "-u", "/gym/viewer.py"]
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /, port: http}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: code, mountPath: /gym}
+            - {name: runs, mountPath: /runs, readOnly: true}
+      volumes:
+        - name: code
+          configMap: {name: gym-code}
+        - name: runs
+          persistentVolumeClaim: {claimName: gym-runs, readOnly: true}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gym-viewer
+  namespace: gym
+spec:
+  selector: {app: gym-viewer}
+  ports:
+    - {name: http, port: 80, targetPort: http}

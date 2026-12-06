@@ -98,7 +98,9 @@ SCENARIOS = {
                                   "ports": [{"port": 8080, "protocol": "TCP"}]}]}},
         ],
         "culprits": [("networkpolicies", "client-egress")],
-        "explain": r"dns|resolv|egress|port 53|name",
+        # Not "egress": an answer that says the policy blocks traffic to `web` uses
+        # that word and is wrong, since the policy allows exactly that traffic.
+        "explain": r"dns|resolv|port 53",
         "settle": 30,
     },
     # Nothing is broken except that nothing is running.
