@@ -43,7 +43,7 @@ spec:
           #   docker buildx imagetools inspect ghcr.io/goldentooth/github-app-token:<tag>
           # The tag is for humans; the kubelet pulls by the digest alone.
           # PLACEHOLDER until the first build: replace before merging.
-          image: ghcr.io/goldentooth/github-app-token:FIRST-BUILD@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: ghcr.io/goldentooth/github-app-token:4-d778ae6911dbc7010b487a67041391755439b13a@sha256:167ef03de0f9c44da02831e643d5fefb03e0f7ecf94d37cd98a6d8af757c289c
           imagePullPolicy: IfNotPresent
           securityContext:
             readOnlyRootFilesystem: true
