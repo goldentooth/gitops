@@ -7,6 +7,11 @@
 # as it does for registry and step-ca; that name resolves to an RFC 1918
 # address, so it is not reachable from the internet. Only 443 is exposed;
 # the health port stays inside the pod network.
+#
+# The address is pinned, so this Service can never be handed 10.4.11.1 (the
+# router-forwarded gateway VIP) if the gateway Service is ever recreated.
+# 10.4.12.10 was free on 2026-12-06: the allocated VIPs were 10.4.11.0, .1, .3
+# and .8, and 10.4.11.50 is named in infrastructure/netboot.
 apiVersion: v1
 kind: Service
 metadata:
@@ -14,6 +19,7 @@ metadata:
   namespace: github-app-token
   annotations:
     external-dns.alpha.kubernetes.io/hostname: github-app-token.goldentooth.net
+    metallb.universe.tf/loadBalancerIPs: 10.4.12.10
   labels:
     app: github-app-token
 spec:

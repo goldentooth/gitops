@@ -3,12 +3,28 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
+  # The GitHub App key. Not in the tree until generated, so this build fails
+  # until it exists. Generate it encrypted in one pipe, so the key never
+  # touches a tracked file in plain text (run from the gitops repo root; the
+  # key path is wherever the .pem is, outside this repo):
+  #
+  #   kubectl -n github-app-token create secret generic github-app-key \
+  #     --from-file=private-key.pem="$HOME/Downloads/<app-key>.pem" \
+  #     --dry-run=client -o yaml \
+  #   | sops -e --encrypted-regex '^(data|stringData)$' \
+  #       --input-type yaml --output-type yaml \
+  #       --filename-override apps/github-app-token/secret.sops.yaml /dev/stdin \
+  #     > apps/github-app-token/secret.sops.yaml
+  #   sops filestatus apps/github-app-token/secret.sops.yaml   # {"encrypted":true}
+  #
+  # --encrypted-regex matches the other *.sops.yaml files here (without it the
+  # first .sops.yaml rule encrypts the metadata too). To rotate the key: make a
+  # new one on the App's settings page, rerun the pipe, merge, then
+  # `kubectl -n github-app-token rollout restart deploy/github-app-token`
+  # (the key is read once at start), and delete the old key on GitHub.
   - secret.sops.yaml
   - pull-secret.sops.yaml
   - client-ca-configmap.yaml
   - certificate.yaml
   - deployment.yaml
   - service.yaml
-  - image-repository.yaml
-  - image-policy.yaml
-  - image-update-automation.yaml

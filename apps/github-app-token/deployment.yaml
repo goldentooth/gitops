@@ -35,7 +35,15 @@ spec:
           type: RuntimeDefault
       containers:
         - name: github-app-token
-          image: ghcr.io/goldentooth/github-app-token:0-0000000000000000000000000000000000000000 # {"$imagepolicy": "flux-system:github-app-token"}
+          # Pinned by digest, deliberately without Flux image automation: this
+          # pod holds the App key, so every new image arrives by a reviewed PR
+          # here. To bump: merge to main in goldentooth/github-app-token, open
+          # that build run's summary ("Image pushed": tag and digest), and put
+          # both below as <tag>@sha256:<digest>. Or ask the registry:
+          #   docker buildx imagetools inspect ghcr.io/goldentooth/github-app-token:<tag>
+          # The tag is for humans; the kubelet pulls by the digest alone.
+          # PLACEHOLDER until the first build: replace before merging.
+          image: ghcr.io/goldentooth/github-app-token:FIRST-BUILD@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           securityContext:
             readOnlyRootFilesystem: true
