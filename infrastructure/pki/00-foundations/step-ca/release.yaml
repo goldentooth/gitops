@@ -164,11 +164,11 @@ spec:
                   key:
                     use: sig
                     kty: EC
-                    kid: "REPLACE_KID"
+                    kid: "1bwXBzUDcJCRssBU3PakI48rG26X7F5LluBpR1ddG58"
                     crv: P-256
                     alg: ES256
-                    x: "REPLACE_X"
-                    y: "REPLACE_Y"
+                    x: "dESelfITsFBVoVlFyH7lw7sxA8NyNWbee0P2hzGRZ9o"
+                    y: "il4Kb1iTpuaRot4Cv8iJEigO5bvifphB85zZeaq9gUE"
                   claims:
                     defaultTLSCertDuration: 24h
                     maxTLSCertDuration: 24h
