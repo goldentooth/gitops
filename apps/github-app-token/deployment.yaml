@@ -1,8 +1,9 @@
 ---
 # The GitHub App token service (source: goldentooth/github-app-token). Holds
 # the Downdelving App's key and mints one-hour installation tokens, only for
-# clients with a step-ca certificate whose CN is in ALLOWED_CLIENTS (RFD 0014,
-# N1 and N3). The server certificate is re-read on renewal; a new App key or
+# clients with a step-ca certificate whose CN is in ALLOWED_CLIENTS and that
+# step-ca issued through the provisioner CLIENT_PROVISIONER (RFD 0014, N1 and
+# N3). The server certificate is re-read on renewal; a new App key or
 # client CA needs `kubectl -n github-app-token rollout restart deploy/github-app-token`.
 apiVersion: apps/v1
 kind: Deployment
@@ -42,7 +43,6 @@ spec:
           # both below as <tag>@sha256:<digest>. Or ask the registry:
           #   docker buildx imagetools inspect ghcr.io/goldentooth/github-app-token:<tag>
           # The tag is for humans; the kubelet pulls by the digest alone.
-          # PLACEHOLDER until the first build: replace before merging.
           image: ghcr.io/goldentooth/github-app-token:4-d778ae6911dbc7010b487a67041391755439b13a@sha256:167ef03de0f9c44da02831e643d5fefb03e0f7ecf94d37cd98a6d8af757c289c
           imagePullPolicy: IfNotPresent
           securityContext:
@@ -61,6 +61,14 @@ spec:
             # nothing else (infrastructure/pki/00-foundations/step-ca).
             - name: ALLOWED_CLIENTS
               value: downdelving-mac.goldentooth.net
+            # The step-ca provisioner a client certificate must come from (its
+            # step provisioner extension). "downdelving-mac" is used for the
+            # Mac alone (infrastructure/pki/00-foundations/step-ca); never set
+            # "admin" or "acme" here, since step-issuer signs any name in any
+            # namespace with "admin" (goldentooth/github-app-token#2). Images
+            # before that fix ignore this and check the CN alone.
+            - name: CLIENT_PROVISIONER
+              value: downdelving-mac
             - name: KEY_FILE
               value: /etc/github-app/private-key.pem
             - name: CLIENT_CA_FILE

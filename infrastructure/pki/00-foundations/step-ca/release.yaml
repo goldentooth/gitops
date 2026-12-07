@@ -138,6 +138,50 @@ spec:
                     defaultTLSCertDuration: 24h
                     maxTLSCertDuration: 24h
                     minTLSCertDuration: 5m
+                # The Mac's client certificate for the GitHub App token
+                # service (apps/github-app-token), and nothing else. The
+                # service refuses any certificate whose step provisioner
+                # extension does not name this provisioner, so do not give it
+                # to step-issuer or anything else (goldentooth/github-app-token#2).
+                #
+                # Only the public key is here; there is deliberately no
+                # encryptedKey and no password. The private key was made on
+                # the Mac and stays there, ~/.step/downdelving-mac-provisioner.key.json:
+                #   step crypto jwk create ~/.step/downdelving-mac-provisioner.pub.json \
+                #     ~/.step/downdelving-mac-provisioner.key.json \
+                #     --kty EC --crv P-256 --use sig --no-password --insecure
+                # kid, x and y below are from the .pub.json. Issuing and
+                # renewing: the setup comment in goldentooth/github-app-token's
+                # bin/github-app-token.
+                #
+                # The template fixes the name and the use whatever the request
+                # asks for, so this provisioner can only ever sign a client
+                # certificate for downdelving-mac.goldentooth.net. (step-ca
+                # reads per-provisioner name policies only from its admin
+                # database, not from ca.json, so a template it is.)
+                - type: JWK
+                  name: downdelving-mac
+                  key:
+                    use: sig
+                    kty: EC
+                    kid: "REPLACE_KID"
+                    crv: P-256
+                    alg: ES256
+                    x: "REPLACE_X"
+                    y: "REPLACE_Y"
+                  claims:
+                    defaultTLSCertDuration: 24h
+                    maxTLSCertDuration: 24h
+                    minTLSCertDuration: 5m
+                  options:
+                    x509:
+                      template: |
+                        {
+                          "subject": {"commonName": "downdelving-mac.goldentooth.net"},
+                          "sans": [{"type": "dns", "value": "downdelving-mac.goldentooth.net"}],
+                          "keyUsage": ["digitalSignature"],
+                          "extKeyUsage": ["clientAuth"]
+                        }
                 - type: ACME
                   name: acme
                   claims:
