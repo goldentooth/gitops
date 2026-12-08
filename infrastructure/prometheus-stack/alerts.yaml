@@ -175,3 +175,28 @@ spec:
           annotations:
             summary: "SeaweedFS filer-metadata backup has not succeeded in over 30 hours"
             description: "seaweedfs-meta-backup last succeeded {{ $value | humanizeDuration }} ago (runs daily). The off-site filer-metadata backup may be silently broken."
+
+    # -----------------------------------------------------------------
+    # PKI health (metrics from cert-manager's ServiceMonitor)
+    # Internal certificates live 24h and renew 8h before expiry, so a
+    # certificate with under 4h left has been failing to renew for hours.
+    # -----------------------------------------------------------------
+    - name: pki-health
+      rules:
+        - alert: CertificateNotReady
+          expr: certmanager_certificate_ready_status{condition="False"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} is not ready"
+            description: "Not Ready for 30 minutes. See `kubectl -n {{ $labels.namespace }} describe certificate {{ $labels.name }}`."
+
+        - alert: CertificateExpiringSoon
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 4 * 3600
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in under 4 hours"
+            description: "Renewal is failing. If cert-manager itself is down, every internal certificate expires within a day."

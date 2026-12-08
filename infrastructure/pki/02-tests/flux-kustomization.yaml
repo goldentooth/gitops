@@ -15,7 +15,21 @@ spec:
     name: flux-system
   path: ./infrastructure/pki/02-tests
   prune: true
-  wait: true
+  # Not `wait: true`. That made every object here a health gate, and since
+  # `infrastructure` waits on this Kustomization and `apps` depends on
+  # `infrastructure`, one unready test certificate froze every app deploy. It
+  # happened on 2026-12-08: step-ca restarted, lost its ACME accounts (its
+  # database is an emptyDir), dns01-test-certificate could not renew, and
+  # nothing under apps/ was applied for 13 hours. Only test-certificate gates
+  # now (healthChecks below): it uses the step-issuer path every real internal
+  # certificate uses. The others are canaries; the CertificateNotReady alert
+  # in prometheus-stack/alerts.yaml reports them without blocking anything.
+  #
+  # If dns01-test-certificate fails with "accountDoesNotExist" after a step-ca
+  # restart: delete Secret cert-manager/step-ca-acme-account-key. cert-manager
+  # then registers a new account. It will not do so by itself, because it
+  # trusts its cached registration.
+  wait: false
   # Depend on issuers being ready
   dependsOn:
     - name: pki-issuers

@@ -11,3 +11,4 @@ resources:
   - operator.yaml
   - grafana-admin-secret.yaml
   - alerts.yaml
+  - flux-alerts.yaml

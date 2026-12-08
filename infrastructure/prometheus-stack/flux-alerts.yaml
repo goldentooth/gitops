@@ -1,0 +1,35 @@
+---
+# Flux reconcile failures -> Alertmanager -> ntfy, the same route as every other
+# cluster alert. Prometheus has no Flux metrics, so without this a stalled
+# Kustomization was visible only to `flux get` and to the Theatre flux-stuck
+# probe, which posts to Bluesky. On 2026-12-08 `apps` was frozen for 13 hours
+# and nothing reached ntfy.
+#
+# Flux sends one alert per failing object, named Flux<Kind><Reason>, and sends it
+# again on each failed retry. It never sends a "resolved": the alert clears by
+# itself a few minutes after the failures stop (Alertmanager's resolve_timeout).
+# Expect a short-lived alert for transient failures too, e.g. a reconcile that
+# times out during a large image pull.
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: alertmanager
+  namespace: flux-system
+spec:
+  type: alertmanager
+  address: http://monitoring-kube-prometheus-alertmanager.monitoring.svc:9093/api/v2/alerts/
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: reconcile-failures
+  namespace: flux-system
+spec:
+  providerRef:
+    name: alertmanager
+  eventSeverity: error
+  eventSources:
+    - kind: Kustomization
+      name: "*"
+    - kind: HelmRelease
+      name: "*"

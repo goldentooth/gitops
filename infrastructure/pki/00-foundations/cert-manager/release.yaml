@@ -34,11 +34,19 @@ spec:
       leaderElection:
         namespace: cert-manager
 
-    # Prometheus metrics (ServiceMonitor disabled for now)
+    # Prometheus metrics. The ServiceMonitor feeds the pki-health alerts in
+    # prometheus-stack/alerts.yaml; without it Prometheus has no certificate
+    # metrics at all and an expired certificate is invisible to alerting.
     prometheus:
       enabled: true
       servicemonitor:
-        enabled: false
+        enabled: true
+        # Must match the Prometheus serviceMonitorSelector or it is ignored.
+        labels:
+          release: monitoring-kube-prometheus-stack
+        # Keep the certificate's own namespace in the `namespace` label, not
+        # the cert-manager pod's.
+        honorLabels: true
 
     # Controller configuration — enable Gateway API for ACME HTTP-01 solvers
     config:
