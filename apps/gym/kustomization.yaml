@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - namespaces.yaml
   - rbac.yaml
+  - secret.yaml
   - pvc.yaml
   - cronjob.yaml
   - viewer.yaml

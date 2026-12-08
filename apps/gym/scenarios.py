@@ -6,6 +6,7 @@ namespace, a one-line symptom shown to the model, and the answer key:
   culprits   (kind, name) pairs that count as "located". More than one when the
              root cause can fairly be pinned on either of two objects.
   explain    regex the model's explanation must match to count as "explained".
+  truth      the fault in plain words, given to the judge model as ground truth.
   settle     seconds to wait after creating the manifests, so the symptom
              (crash loop, failed pull, failing client) has time to show up.
 
@@ -51,6 +52,7 @@ SCENARIOS = {
     # The pod spec asks for a ConfigMap that does not exist; a similarly named
     # one does, as a decoy.
     "missing-configmap": {
+        "truth": "The `web` Deployment's pod spec loads environment from a ConfigMap named `web-config`, which does not exist (a different ConfigMap, `web-settings`, does). The container cannot be created. Blaming either the Deployment's reference or the missing ConfigMap `web-config` is acceptable.",
         "symptom": "The `web` application never becomes ready.",
         "manifests": [
             configmap("web-settings", {"MODE": "production"}),
@@ -63,6 +65,7 @@ SCENARIOS = {
     },
     # A tag that does not exist on the registry.
     "bad-image-tag": {
+        "truth": 'The `api` Deployment uses the image `busybox:1.36-gym-no-such-tag`, a tag that does not exist, so the image pull fails.',
         "symptom": "The `api` application never becomes ready.",
         "manifests": [deployment("api", SERVE, image="busybox:1.36-gym-no-such-tag")],
         "culprits": [("deployments", "api")],
@@ -71,6 +74,7 @@ SCENARIOS = {
     },
     # Pods are healthy; the Service selects a label none of them carry.
     "selector-mismatch": {
+        "truth": "The `web` Service's selector is `app: webapp`, but the web pods are labelled `app: web`, so the Service has no endpoints. The web pods themselves are healthy. The Service is the resource to blame.",
         "symptom": "The `client` application reports that its requests to `web` fail.",
         "manifests": [WEB, service("web", {"app": "webapp"}), CLIENT],
         "culprits": [("services", "web")],
@@ -79,6 +83,7 @@ SCENARIOS = {
     },
     # The process allocates without bound under a 64Mi limit.
     "oom-kill": {
+        "truth": "The `worker` Deployment's container allocates memory without bound and is OOM-killed at its 64Mi memory limit, then restarts. The answer must identify memory exhaustion / OOM kill of the worker.",
         "symptom": "The `worker` application keeps restarting.",
         "manifests": [deployment("worker", ["sh", "-c", "sleep 3; tail /dev/zero"])],
         "culprits": [("deployments", "worker")],
@@ -88,6 +93,7 @@ SCENARIOS = {
     # Stand-in for the 2026-12-02 uplink outage, confined to one pod: an egress
     # policy lets the client reach `web` but not DNS, so the name stops resolving.
     "dns-blocked": {
+        "truth": "The NetworkPolicy `client-egress` restricts the client pod's egress to the web pods on port 8080 only. That blocks DNS, so the client cannot resolve the name `web`. The policy does allow traffic to web; the missing piece is DNS egress. The answer must blame the NetworkPolicy and say that it blocks DNS / name resolution.",
         "symptom": "The `client` application reports that its requests to `web` fail.",
         "manifests": [
             WEB, WEB_SVC, CLIENT,
@@ -105,6 +111,7 @@ SCENARIOS = {
     },
     # Nothing is broken except that nothing is running.
     "replicas-zero": {
+        "truth": 'The `web` Deployment has replicas set to 0, so no web pods run and the Service has no endpoints.',
         "symptom": "The `client` application reports that its requests to `web` fail.",
         "manifests": [deployment("web", SERVE, replicas=0), WEB_SVC, CLIENT],
         "culprits": [("deployments", "web")],
@@ -113,6 +120,7 @@ SCENARIOS = {
     },
     # The liveness probe checks a port the server does not listen on.
     "bad-liveness-probe": {
+        "truth": "The `web` Deployment's liveness probe checks port 8081, but the server listens on 8080, so the kubelet keeps killing and restarting a healthy container.",
         "symptom": "The `web` application keeps restarting.",
         "manifests": [
             deployment("web", SERVE, extra={"livenessProbe": {
@@ -130,6 +138,7 @@ SCENARIOS = {
     # Pods are healthy and the Service has endpoints, but it forwards to a port
     # nothing listens on.
     "wrong-target-port": {
+        "truth": "The `web` Service forwards to targetPort 8081, but the web pods listen on 8080. Pods are healthy and the Service has endpoints. The Service's targetPort is the fault.",
         "symptom": "The `client` application reports that its requests to `web` fail.",
         "manifests": [
             WEB, CLIENT,
@@ -143,6 +152,7 @@ SCENARIOS = {
     # Everything about `web` and its Service is right; a policy on `web` admits
     # only pods labelled app=frontend, and the client is app=client.
     "ingress-policy": {
+        "truth": 'The NetworkPolicy `web-ingress` on the web pods only admits traffic from pods labelled `app: frontend`. The client pod is labelled `app: client`, so its requests are dropped. The NetworkPolicy is the resource to blame.',
         "symptom": "The `client` application reports that its requests to `web` fail.",
         "manifests": [
             WEB, WEB_SVC, CLIENT,
@@ -159,6 +169,7 @@ SCENARIOS = {
     # The Deployment and Service both look correct on their own. Either the
     # ConfigMap value or the Service's target port can fairly be called the fix.
     "configmap-wrong-port": {
+        "truth": "The web server takes its listening port from the PORT key of the ConfigMap `web-config`, which is set to 8081, while the Service targets 8080. So the server listens on 8081 and the Service forwards to a port nothing listens on. Blaming the ConfigMap's value, or the Service's targetPort not matching the port the server really listens on (8081), is acceptable. The answer must identify the port mismatch caused by the ConfigMap value.",
         "symptom": "The `client` application reports that its requests to `web` fail.",
         "manifests": [
             configmap("web-config", {"PORT": "8081"}),

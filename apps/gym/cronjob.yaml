@@ -38,21 +38,35 @@ spec:
           containers:
             - name: gym
               image: python:3.13-slim
-              command: ["python", "-u", "/gym/gym.py"]
+              # The Claude models need the anthropic SDK, which the stock image lacks.
+              # Installing a pinned version at start keeps "no image build" true; the
+              # cost is that a run needs PyPI, and so the uplink, before it begins.
+              # Claude calls need the uplink anyway.
+              command:
+                - sh
+                - -c
+                - pip install --quiet --no-cache-dir --root-user-action=ignore anthropic==2.18.0 && exec python -u /gym/gym.py
               env:
                 - name: MODELS
-                  value: "llama3.2:1b,llama3.2:3b,qwen2.5:7b"
+                  value: "llama3.2:1b,llama3.2:3b,qwen2.5:7b,claude-opus-5-5"
+                # Grades every diagnosis against the scenario's ground truth. Remove
+                # this and the claude model above for a run that costs nothing.
+                - name: JUDGE_MODEL
+                  value: "claude-opus-5-5"
+                - name: ANTHROPIC_API_KEY
+                  valueFrom:
+                    secretKeyRef: {name: gym-anthropic, key: ANTHROPIC_API_KEY, optional: true}
                 - name: SCENARIOS
                   value: "all"
                 - name: MAX_TURNS
                   value: "12"
                 # Five attempts per cell, so the table reports pass rates.
-                # 3 models x 7 scenarios x 5 is about 80 minutes.
+                # 4 models x 10 scenarios x 5 is about two and a half hours.
                 - name: REPEATS
                   value: "5"
               resources:
                 requests: {cpu: 50m, memory: 64Mi}
-                limits: {memory: 256Mi}
+                limits: {memory: 512Mi}
               volumeMounts:
                 - {name: code, mountPath: /gym}
                 - {name: runs, mountPath: /runs}

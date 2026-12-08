@@ -43,6 +43,16 @@ def load_summary(run):
         return None  # run still in progress, or it died before writing a summary
 
 
+def ok(r):
+    """The judge's verdict where there is one."""
+    return bool(r.get("judge") and r["judge"].get("correct"))
+
+
+def disagree(r):
+    """True when the judge and the keyword grader reached different verdicts."""
+    return bool(r.get("judge")) and ok(r) != (r["verdict"] == "pass")
+
+
 def attempt_file(r):
     """Reconstruct the runner's file name for a summary row (older runs have no repeat)."""
     base = re.sub(r"[^A-Za-z0-9.]+", "-", r["model"]) + "__" + r["scenario"]
@@ -57,8 +67,12 @@ def index():
             rows.append(f"<tr><td>{e(run)}</td><td>in progress or incomplete</td></tr>")
             continue
         models = list(dict.fromkeys(r["model"] for r in s))
-        score = ", ".join(f"{e(m)} {sum(1 for r in s if r['model'] == m and r['verdict'] == 'pass')}"
-                          f"/{sum(1 for r in s if r['model'] == m)}" for m in models)
+        judged = any(r.get("judge") for r in s)  # judged runs are scored by the judge
+
+        def passes(m):
+            return sum(1 for r in s if r["model"] == m and (ok(r) if judged else r["verdict"] == "pass"))
+        score = ", ".join(f"{e(m)} {passes(m)}/{sum(1 for r in s if r['model'] == m)}" for m in models)
+        score += " (judge)" if judged else " (keywords)"
         rows.append(f"<tr><td><a href='/run/{e(run)}'>{e(run)}</a></td><td>{score}</td></tr>")
     return page("Gym runs", "<table><tr><th>run</th><th>passes</th></tr>" + "".join(rows) + "</table>")
 
@@ -75,11 +89,14 @@ def run_page(run):
         for m in models:
             cells = [r for r in s if r["model"] == m and r["scenario"] == sc]
             out += "<td>" + "".join(
-                f"<a class=v style='background:{COLOURS.get(r['verdict'], '#444')}' title='{e(r['verdict'])}, "
+                f"<a class=v style='background:{COLOURS.get(r['verdict'], '#444')};"
+                f"{'outline:2px solid #fff' if disagree(r) else ''}' title='{e(r['verdict'])}"
+                f"{', judge: ' + ('correct' if ok(r) else 'incorrect') if r.get('judge') else ''}, "
                 f"{r['turns']} turns' href='/run/{e(run)}/{e(attempt_file(r))}'>{e(r['verdict'][0].upper())}</a>"
                 for r in cells) + "</td>"
     legend = " ".join(f"<span class=v style='background:{c}'>{e(v)}</span>" for v, c in COLOURS.items())
-    return page(f"Run {run}", out + f"</tr></table><p>{legend}</p>")
+    note = "<p>Colour is the keyword grader's verdict. A white outline marks an attempt the judge scored differently.</p>"
+    return page(f"Run {run}", out + f"</tr></table><p>{legend}</p>" + (note if any(r.get("judge") for r in s) else ""))
 
 
 def attempt_page(run, fname):
@@ -91,6 +108,10 @@ def attempt_page(run, fname):
     out = (f"<p><a href='/run/{e(run)}'>back to run</a></p><p>{e(r['model'])} on <b>{e(r['scenario'])}</b>: "
            f"<span class=v style='background:{COLOURS.get(r['verdict'], '#444')}'>{e(r['verdict'])}</span> "
            f"{r['turns']} turns, {r['tool_calls']} tool calls, {r['seconds']}s</p>")
+    if r.get("judge"):
+        out += (f"<p>Judge: <b>{'correct' if ok(r) else 'incorrect'}</b>. {e(str(r['judge'].get('reason', '')))}</p>")
+    if r.get("served_by"):
+        out += f"<p>Some turns were answered by a fallback model: {e(', '.join(r['served_by']))}</p>"
     if r.get("answer"):
         out += f"<div class='m assistant'><div class=role>submitted</div><pre>{e(json.dumps(r['answer'], indent=1))}</pre></div>"
     for m in r["transcript"]:

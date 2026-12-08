@@ -17,3 +17,8 @@ spec:
     name: flux-system
   timeout: 5m0s
   wait: true
+  # apps/gym/secret.yaml is SOPS-encrypted.
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
