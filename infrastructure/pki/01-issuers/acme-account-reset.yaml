@@ -1,0 +1,149 @@
+---
+# Self-healing for the step-ca-acme ClusterIssuer.
+#
+# step-ca keeps its database, ACME accounts included, in an emptyDir, so the
+# accounts die with the pod: a Helm upgrade, a node reboot, an eviction.
+# cert-manager does not notice. It trusts the registration it cached, keeps
+# reporting the issuer Ready, and every order then fails with
+# "accountDoesNotExist" until someone deletes the account key Secret, at which
+# point cert-manager makes a new key and registers it. On 2026-12-08 that took
+# 33 hours and a frozen `apps` layer to be noticed.
+#
+# This job does the deletion. The rule needs no error parsing: an account
+# registered with a key older than the running step-ca pod was registered in a
+# database that no longer exists. So: if the step-ca pod started after the
+# Secret was created, delete the Secret. Afterwards the new Secret is younger
+# than the pod and the job does nothing until the next restart.
+#
+# It compares the POD's start time, not the container's: an emptyDir survives a
+# container restart inside the same pod, and so do the accounts.
+#
+# Why not make the database persistent instead: the only node-independent
+# storage here is SeaweedFS over FUSE, which is wrong for an mmap database like
+# Badger, and a node-local volume would pin the CA to one node. With 24h
+# certificates, a CA that cannot reschedule is the worse failure.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: acme-account-reset
+  namespace: cert-manager
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: acme-account-reset
+  namespace: step-ca
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: acme-account-reset
+  namespace: step-ca
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: acme-account-reset}
+subjects:
+  - {kind: ServiceAccount, name: acme-account-reset, namespace: cert-manager}
+---
+# Exactly one Secret, and only to read its creation time and delete it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: acme-account-reset
+  namespace: cert-manager
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [step-ca-acme-account-key]
+    verbs: [get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: acme-account-reset
+  namespace: cert-manager
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: acme-account-reset}
+subjects:
+  - {kind: ServiceAccount, name: acme-account-reset, namespace: cert-manager}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: acme-account-reset
+  namespace: cert-manager
+data:
+  reset.py: |
+    import json, ssl, sys, urllib.error, urllib.request
+
+    SA = "/var/run/secrets/kubernetes.io/serviceaccount"
+    SECRET = "/api/v1/namespaces/cert-manager/secrets/step-ca-acme-account-key"
+    PODS = "/api/v1/namespaces/step-ca/pods?labelSelector=app.kubernetes.io%2Fname%3Dstep-certificates"
+
+    def api(method, path):
+        req = urllib.request.Request(
+            "https://kubernetes.default.svc" + path, method=method,
+            headers={"Authorization": "Bearer " + open(SA + "/token").read().strip()})
+        ctx = ssl.create_default_context(cafile=SA + "/ca.crt")
+        with urllib.request.urlopen(req, context=ctx, timeout=20) as resp:
+            return json.loads(resp.read())
+
+    starts = [p["status"]["startTime"] for p in api("GET", PODS)["items"] if p["status"].get("startTime")]
+    if not starts:
+        sys.exit("step-ca has no started pod; nothing to compare against")  # non-zero: worth a look
+    try:
+        created = api("GET", SECRET)["metadata"]["creationTimestamp"]
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        print("no account key Secret; cert-manager will create one")
+        sys.exit(0)
+    # Both are RFC 3339 UTC to the second ("2026-12-08T14:05:09Z"), so they
+    # order correctly as plain strings.
+    if max(starts) > created:
+        api("DELETE", SECRET)
+        print(f"step-ca started {max(starts)}, after the account key was created ({created}): "
+              "deleted the key so cert-manager registers a new ACME account")
+    else:
+        print(f"account key ({created}) is newer than step-ca ({max(starts)}): nothing to do")
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: acme-account-reset
+  namespace: cert-manager
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          serviceAccountName: acme-account-reset
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: reset
+              # Stock image, script from the ConfigMap above; nothing to build.
+              image: python:3.13-slim
+              command: ["python", "-u", "/scripts/reset.py"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {memory: 96Mi}
+              volumeMounts:
+                - {name: scripts, mountPath: /scripts}
+          volumes:
+            - name: scripts
+              configMap: {name: acme-account-reset}

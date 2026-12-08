@@ -25,10 +25,10 @@ spec:
   # certificate uses. The others are canaries; the CertificateNotReady alert
   # in prometheus-stack/alerts.yaml reports them without blocking anything.
   #
-  # If dns01-test-certificate fails with "accountDoesNotExist" after a step-ca
-  # restart: delete Secret cert-manager/step-ca-acme-account-key. cert-manager
-  # then registers a new account. It will not do so by itself, because it
-  # trusts its cached registration.
+  # The account loss itself is repaired automatically within ten minutes by
+  # the CronJob in 01-issuers/acme-account-reset.yaml. By hand: delete Secret
+  # cert-manager/step-ca-acme-account-key and cert-manager registers a new
+  # account.
   wait: false
   # Depend on issuers being ready
   dependsOn:
