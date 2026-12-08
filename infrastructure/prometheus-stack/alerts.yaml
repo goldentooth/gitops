@@ -178,8 +178,12 @@ spec:
 
     # -----------------------------------------------------------------
     # PKI health (metrics from cert-manager's ServiceMonitor)
-    # Internal certificates live 24h and renew 8h before expiry, so a
-    # certificate with under 4h left has been failing to renew for hours.
+    # The second rule compares against each certificate's own renewal time,
+    # not a fixed "hours left": lifetimes here range from 2h (the canary) to
+    # 90 days (Let's Encrypt), and a fixed threshold is always true for the
+    # short ones. cert-manager normally renews within seconds of the renewal
+    # time, so 30 minutes overdue means renewal is failing. For the 24h
+    # internal certificates that leaves about 7 hours before expiry.
     # -----------------------------------------------------------------
     - name: pki-health
       rules:
@@ -192,11 +196,11 @@ spec:
             summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} is not ready"
             description: "Not Ready for 30 minutes. See `kubectl -n {{ $labels.namespace }} describe certificate {{ $labels.name }}`."
 
-        - alert: CertificateExpiringSoon
-          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 4 * 3600
+        - alert: CertificateRenewalOverdue
+          expr: (time() - certmanager_certificate_renewal_timestamp_seconds) > 30 * 60
           for: 10m
           labels:
             severity: critical
           annotations:
-            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in under 4 hours"
-            description: "Renewal is failing. If cert-manager itself is down, every internal certificate expires within a day."
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} is overdue for renewal"
+            description: "Renewal was due {{ $value | humanizeDuration }} ago and has not happened. If cert-manager itself is down, every internal certificate expires within a day."
