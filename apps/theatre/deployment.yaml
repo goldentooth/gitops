@@ -36,7 +36,7 @@ spec:
               mountPath: /data
       containers:
         - name: goldentooth-theatre
-          image: ghcr.io/goldentooth/theatre:349-9a72f314ebdcab8e6b9ab305a38030df61cac8ff # {"$imagepolicy": "flux-system:theatre"}
+          image: ghcr.io/goldentooth/theatre:350-ae753e47692c82f31d3cdbe9e6f88705ca079afe # {"$imagepolicy": "flux-system:theatre"}
           imagePullPolicy: Always
           args: ["serve"]
           securityContext:
