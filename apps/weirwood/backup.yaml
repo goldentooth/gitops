@@ -1,0 +1,96 @@
+# Rolling backup of the (already encrypted) database to the cluster's own SeaweedFS S3, every 6 hours.
+# Each snapshot is deleted after 42 hours, so with 6-hourly runs nothing is older than 2 days:
+# the copy participants are told ("stop" clears from backups within 2 days) depends on these numbers.
+# Nothing here leaves the cluster: SeaweedFS's own nightly AWS backup copies only filer metadata
+# (names, chunk locations), never file contents.
+# Credentials: Secret weirwood-backup-credentials (SEAWEEDFS_ACCESS_KEY, SEAWEEDFS_SECRET_KEY), SOPS in gitops,
+# same key pair as newcombot's and pds's backups.
+# Restore and purge: deploy/jobs/restore-backup.yaml and deploy/jobs/purge-backups.yaml, see docs/runbook.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: weirwood-backup-config
+  namespace: weirwood
+data:
+  rclone.conf: |
+    [seaweedfs]
+    type = s3
+    provider = Other
+    endpoint = http://seaweedfs-seaweedfs-filer.seaweedfs.svc.cluster.local:8333
+    env_auth = false
+    access_key_id = RCLONE_SEAWEEDFS_ACCESS_KEY
+    secret_access_key = RCLONE_SEAWEEDFS_SECRET_KEY
+    force_path_style = true
+  # Shared by the backup CronJob and the restore and purge-backups Jobs: writes /tmp/rclone.conf.
+  setup.sh: |
+    #!/bin/sh
+    set -e
+    sed -e "s|RCLONE_SEAWEEDFS_ACCESS_KEY|$SEAWEEDFS_ACCESS_KEY|" \
+        -e "s|RCLONE_SEAWEEDFS_SECRET_KEY|$SEAWEEDFS_SECRET_KEY|" \
+        /etc/backup/rclone.conf > /tmp/rclone.conf
+  backup.sh: |
+    #!/bin/sh
+    set -e
+    . /etc/backup/setup.sh
+    TS=$(date -u +%Y%m%dT%H%M%SZ)
+    rclone copyto /tmp/backup/weirwood.sqlite "seaweedfs:weirwood-backup/db/weirwood-$TS.sqlite" --config /tmp/rclone.conf
+    rclone delete seaweedfs:weirwood-backup/db/ --min-age 42h --config /tmp/rclone.conf
+    echo "backup_done $TS kept=$(rclone lsf seaweedfs:weirwood-backup/db/ --config /tmp/rclone.conf | wc -l)"
+    rm -f /tmp/rclone.conf
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: weirwood-backup
+  namespace: weirwood
+  labels: { app: weirwood-backup }
+spec:
+  schedule: "0 */6 * * *"
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: { app: weirwood-backup }
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            # sqlite3 .backup takes a consistent snapshot of a live WAL database. No snapshot if there is no
+            # database yet (before the first participant), so the job fails loudly rather than backing up nothing.
+            - name: snapshot
+              image: keinos/sqlite3:3.55.0
+              command: ["/bin/sh", "-c", "test -f /data/weirwood.sqlite && sqlite3 /data/weirwood.sqlite \".backup /tmp/backup/weirwood.sqlite\""]
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: staging, mountPath: /tmp/backup }
+          containers:
+            - name: upload
+              image: rclone/rclone:1.68
+              command: ["/bin/sh", "/etc/backup/backup.sh"]
+              env: [{ name: HOME, value: /tmp }]
+              envFrom: [{ secretRef: { name: weirwood-backup-credentials } }]
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+              volumeMounts:
+                - { name: config, mountPath: /etc/backup, readOnly: true }
+                - { name: staging, mountPath: /tmp/backup, readOnly: true }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+          volumes:
+            - name: data
+              persistentVolumeClaim: { claimName: weirwood-data }
+            - name: config
+              configMap: { name: weirwood-backup-config, defaultMode: 0755 }
+            - name: staging
+              emptyDir: {}
