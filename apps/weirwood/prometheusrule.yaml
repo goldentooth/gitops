@@ -54,3 +54,17 @@ spec:
           annotations:
             summary: "weirwood's last export is out of date"
             description: "A consent change, discard or cleared analysis row happened after the last export. Re-run analyze and approve-round if a derived row was cleared, then export again before publishing (runbook section 6)."
+        - alert: WeirwoodQueueing
+          expr: queued_interviews > 0
+          for: 10m
+          labels: { severity: info }
+          annotations:
+            summary: "weirwood: every slot is full and people are waiting"
+            description: "{{ $value }} waiting in line for 10 minutes. If turns are healthy (no turn_failed, no chat_error bursts), raise the slot count: echo 30 > /data/MAX_ACTIVE (runbook, 'More (or fewer) interviews at once'). If it's a pile-on, touch /data/PAUSE_NEW."
+        - alert: WeirwoodPaused
+          expr: intake_paused == 1
+          for: 6h
+          labels: { severity: warning }
+          annotations:
+            summary: "weirwood has been paused to new interviews for 6 hours"
+            description: "/data/PAUSE_NEW still exists. Remove it to reopen: kubectl -n weirwood exec deploy/weirwood -c weirwood -- rm /data/PAUSE_NEW"
