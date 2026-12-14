@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: weirwood
+  namespace: weirwood
+  labels:
+    # Must match the Prometheus selector or it is silently never scraped.
+    release: monitoring-kube-prometheus-stack
+spec:
+  selector:
+    matchLabels: { app: weirwood }
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

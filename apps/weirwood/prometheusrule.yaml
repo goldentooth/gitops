@@ -1,0 +1,56 @@
+# Budget is $300 total, $100/day. Thresholds: 50% / 75% / 90% of total, and the daily cap.
+# Interviews make no more model calls from $270 (R23); analysis may spend up to $298.
+# Also: the DM loop stalling, and an export made stale by a later change.
+# Metric names come from src/metrics.ts. Lives in `monitoring` like the other rules.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: weirwood-spend
+  namespace: monitoring
+  labels:
+    # Must match the Prometheus ruleSelector (release=monitoring-kube-prometheus-stack)
+    # or the rule is silently never loaded.
+    release: monitoring-kube-prometheus-stack
+spec:
+  groups:
+    - name: weirwood-spend
+      rules:
+        - alert: WeirwoodSpend50Percent
+          expr: spend_usd_total >= 150
+          labels: { severity: info }
+          annotations:
+            summary: "weirwood has spent half of its $300 budget"
+            description: "spend_usd_total is {{ $value }} USD of 300."
+        - alert: WeirwoodSpend75Percent
+          expr: spend_usd_total >= 225
+          labels: { severity: warning }
+          annotations:
+            summary: "weirwood has spent 75% of its $300 budget"
+            description: "spend_usd_total is {{ $value }} USD of 300. New interviews close at 85% (255)."
+        - alert: WeirwoodSpend90Percent
+          expr: spend_usd_total >= 270
+          labels: { severity: critical }
+          annotations:
+            summary: "weirwood has spent 90% of its $300 budget"
+            description: "spend_usd_total is {{ $value }} USD of 300. Interviews make no more model calls: in-progress ones go straight to strike and consent. The rest is for analysis."
+        - alert: WeirwoodDailyCap
+          expr: spend_usd_today >= 100
+          labels: { severity: warning }
+          annotations:
+            summary: "weirwood hit its $100 daily spend cap"
+            description: "spend_usd_today is {{ $value }} USD. Turns are deferred until 00:00 America/New_York."
+        - alert: WeirwoodLoopStalled
+          # 0 after a restart until the first good tick; `for` covers that and a slow tick.
+          expr: time() - last_tick_success_timestamp_seconds > 600
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "weirwood's DM loop has not completed a tick in over 10 minutes"
+            description: "No successful poll-and-process tick for {{ $value }} s. Check the pod's logs for chat_error, persist_failed and turn_failed (content-free)."
+        - alert: WeirwoodReexportNeeded
+          expr: reexport_needed == 1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "weirwood's last export is out of date"
+            description: "A consent change, discard or cleared analysis row happened after the last export. Re-run analyze and approve-round if a derived row was cleared, then export again before publishing (runbook section 6)."

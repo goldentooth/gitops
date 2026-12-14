@@ -97,7 +97,7 @@ spec:
                   echo "All public records resolve to public addresses."
               env:
                 - name: NAMES
-                  value: "pds.goldentooth.net"
+                  value: "pds.goldentooth.net weirwood.goldentooth.net"
                 - name: RESOLVERS
                   value: "1.1.1.1 8.8.8.8"
                 - name: NTFY_URL

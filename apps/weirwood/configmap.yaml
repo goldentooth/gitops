@@ -1,0 +1,24 @@
+# Every non-secret setting, shared by the Deployment and the Jobs (envFrom). Edit the dates here;
+# the Deployment restarts on change (reloader annotation). Jobs read it when they are created.
+# Values marked REPLACE are deliberately invalid: the service refuses to start until they are set.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: weirwood-config
+  namespace: weirwood
+data:
+  DB_PATH: /data/weirwood.sqlite
+  PORT: "3000"
+  METRICS_PORT: "9464"
+  TIMEZONE: America/New_York
+  PUBLIC_URL: https://weirwood.goldentooth.net
+  BOT_HANDLE: weirwood.tenesm.us
+  # One week, ISO 8601 with offset (America/New_York is -05:00 until March, -04:00 after).
+  WINDOW_OPENS: REPLACE-2027-01-01T09:00:00-05:00
+  WINDOW_CLOSES: REPLACE-2027-01-08T09:00:00-05:00
+  # Optional; the default is WINDOW_CLOSES + 4 days.
+  GRACE_ENDS: REPLACE-2027-01-12T09:00:00-05:00
+  # Everything is deleted by this date; shown to participants in the welcome, goodbye and /about.
+  DELETE_BY: REPLACE-2027-03-01
+  # Leave empty until the report is published (step 7 of the runbook), then set an ISO date.
+  PUBLISHED_AT: ""

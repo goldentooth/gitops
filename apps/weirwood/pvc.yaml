@@ -1,0 +1,13 @@
+# local-path, single node, NO backup of any kind: the data is meant to be deletable. Nothing in
+# this namespace may be added to a cluster backup (see docs/runbook.md step 2).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: weirwood-data
+  namespace: weirwood
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

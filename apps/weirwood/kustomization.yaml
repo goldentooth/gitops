@@ -1,0 +1,16 @@
+# weirwood: the simcluster interview study (source: github.com/ndouglas/weirwood, runbook in docs/runbook.md).
+# Jobs (deploy/jobs/ in that repo) are created by hand, never by Flux.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - secret.sops.yaml
+  - pull-secret.sops.yaml
+  - pvc.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - servicemonitor.yaml
+  - httproute.yaml
+  - prometheusrule.yaml
+  - image-automation.yaml

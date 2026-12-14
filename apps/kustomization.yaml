@@ -13,5 +13,6 @@ resources:
   - theatre
   - pds
   - newcombot
+  - weirwood
   - github-app-token
 patches: []

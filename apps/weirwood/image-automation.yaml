@@ -1,0 +1,54 @@
+# Flux image automation for ghcr.io/ndouglas/weirwood (same pattern as apps/newcombot/image-*.yaml).
+# The Deployment's image line carries the `$imagepolicy` marker the update automation rewrites.
+# GHCR package is private by default: the secretRef below and the Deployment's imagePullSecrets use ghcr-pull-secret.
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: weirwood
+  namespace: flux-system
+spec:
+  image: ghcr.io/ndouglas/weirwood
+  interval: 1m
+  secretRef:
+    name: ghcr-pull-secret
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: weirwood
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: weirwood
+  policy:
+    numerical:
+      order: asc
+  filterTags:
+    pattern: '^(?P<num>[0-9]+)-[a-f0-9]+$'
+    extract: '$num'
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageUpdateAutomation
+metadata:
+  name: weirwood
+  namespace: flux-system
+spec:
+  interval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: fluxcdbot
+        email: flux@goldentooth.net
+      messageTemplate: 'chore(flux): update weirwood image to {{range .Changed.Changes}}{{print .NewValue}}{{end}}'
+    push:
+      branch: main
+  update:
+    path: ./apps/weirwood
+    strategy: Setters
