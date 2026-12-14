@@ -3,24 +3,24 @@ kind: Deployment
 metadata:
   name: weirwood
   namespace: weirwood
-  labels: { app: weirwood }
+  labels: {app: weirwood}
   annotations:
     reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   # Two serve instances must never overlap (single SQLite writer, one DM cursor): stop the old pod first.
-  strategy: { type: Recreate }
+  strategy: {type: Recreate}
   selector:
-    matchLabels: { app: weirwood }
+    matchLabels: {app: weirwood}
   template:
     metadata:
-      labels: { app: weirwood }
+      labels: {app: weirwood}
     spec:
       # Shutdown lets the in-flight tick finish (up to 20 s) before closing listeners.
       terminationGracePeriodSeconds: 45
       securityContext:
         fsGroup: 1000
-        seccompProfile: { type: RuntimeDefault }
+        seccompProfile: {type: RuntimeDefault}
       imagePullSecrets:
         - name: ghcr-pull-secret
       initContainers:
@@ -36,10 +36,10 @@ spec:
               add: ["CHOWN", "FOWNER"]
               drop: ["ALL"]
           volumeMounts:
-            - { name: data, mountPath: /data }
+            - {name: data, mountPath: /data}
       containers:
         - name: weirwood
-          image: ghcr.io/ndouglas/weirwood:1-d25a1a96edd826029971732835290d8fba8c9e23 # {"$imagepolicy": "flux-system:weirwood"}
+          image: ghcr.io/ndouglas/weirwood:2-f3220f8f69af6b7a4436492665c8377d5903d07d # {"$imagepolicy": "flux-system:weirwood"}
           imagePullPolicy: IfNotPresent
           command: ["node", "dist/cli.js", "serve"]
           securityContext:
@@ -48,30 +48,30 @@ spec:
             runAsGroup: 1000
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            capabilities: { drop: ["ALL"] }
+            capabilities: {drop: ["ALL"]}
           ports:
-            - { name: http, containerPort: 3000 }
+            - {name: http, containerPort: 3000}
             # Prometheus only. The HTTPRoute never points here.
-            - { name: metrics, containerPort: 9464 }
+            - {name: metrics, containerPort: 9464}
           envFrom:
-            - configMapRef: { name: weirwood-config }
-            - secretRef: { name: weirwood }
+            - configMapRef: {name: weirwood-config}
+            - secretRef: {name: weirwood}
           volumeMounts:
-            - { name: data, mountPath: /data }
-            - { name: tmp, mountPath: /tmp }
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
           readinessProbe:
-            httpGet: { path: /healthz, port: http }
+            httpGet: {path: /healthz, port: http}
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
-            httpGet: { path: /healthz, port: http }
+            httpGet: {path: /healthz, port: http}
             initialDelaySeconds: 30
             periodSeconds: 60
           resources:
-            requests: { cpu: 50m, memory: 128Mi }
-            limits: { memory: 512Mi }
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
       volumes:
         - name: data
-          persistentVolumeClaim: { claimName: weirwood-data }
+          persistentVolumeClaim: {claimName: weirwood-data}
         - name: tmp
           emptyDir: {}
