@@ -14,10 +14,10 @@ data:
   PUBLIC_URL: https://weirwood.goldentooth.net
   BOT_HANDLE: weirwood.tenesm.us
   # One week, ISO 8601 with offset (America/New_York is -05:00 until March, -04:00 after).
-  WINDOW_OPENS: "2026-12-13T20:45:00-05:00"
-  WINDOW_CLOSES: "2026-12-13T23:59:00-05:00"
+  WINDOW_OPENS: "2026-12-14T08:00:00-05:00"
+  WINDOW_CLOSES: "2026-12-21T08:00:00-05:00"
   # Optional; the default is WINDOW_CLOSES + 4 days.
-  GRACE_ENDS: "2026-12-14T00:30:00-05:00"
+  GRACE_ENDS: "2026-12-25T08:00:00-05:00"
   # Everything is deleted by this date; shown to participants in the welcome, goodbye and /about.
   DELETE_BY: "2027-03-01"
   # Leave empty until the report is published (step 7 of the runbook), then set an ISO date.
