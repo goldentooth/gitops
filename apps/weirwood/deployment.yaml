@@ -39,7 +39,7 @@ spec:
             - {name: data, mountPath: /data}
       containers:
         - name: weirwood
-          image: ghcr.io/ndouglas/weirwood:8-2b411a29f8e8461b8fdf45384c7ba4aea3f384dc # {"$imagepolicy": "flux-system:weirwood"}
+          image: ghcr.io/ndouglas/weirwood:9-eb4aefd790cd4cae65c798db6e85daf664adc68d # {"$imagepolicy": "flux-system:weirwood"}
           imagePullPolicy: IfNotPresent
           command: ["node", "dist/cli.js", "serve"]
           securityContext:
