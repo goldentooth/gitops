@@ -1,0 +1,47 @@
+---
+# The one credential Downdelving's sessions hold (RFD 0040, Keep 6 and O2):
+# a token for this ServiceAccount, minted on his Mac by
+# controller/owner-bin/mint-gt-token (`kubectl create token`, 7 days) into
+# ~/.config/downdelving/goldentooth-player.kubeconfig. It can read the one
+# pod and exec into it, nothing else: no list, no logs, no delete, no
+# scale, no other pod, no other namespace.
+#
+# Revoke at once: delete the RoleBinding (or the ServiceAccount, which
+# kills every token it has):
+#   kubectl -n downdelving-world delete rolebinding downdelving-player
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: downdelving-player
+  namespace: downdelving-world
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: downdelving-player
+  namespace: downdelving-world
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    resourceNames: ["world-0"]
+    verbs: ["get"]
+  # kubectl exec: POST (SPDY) or GET (WebSocket) on the exec subresource.
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    resourceNames: ["world-0"]
+    verbs: ["create", "get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: downdelving-player
+  namespace: downdelving-world
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: downdelving-player
+subjects:
+  - kind: ServiceAccount
+    name: downdelving-player
+    namespace: downdelving-world

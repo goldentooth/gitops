@@ -1,0 +1,108 @@
+---
+# His world's server: one pod, world-0, pinned to oakheart (a Pi 5, Ubuntu).
+#
+# - Data on the node's NVMe (local-path-nvme, Retain), mounted at /srv/world:
+#   the data directory /srv/world/data and the pass directory /srv/world/pass.
+# - The ledger's second copy on the node's boot SD card: a hostPath outside
+#   /var/lib/longhorn (where the NVMe is mounted), at /second. The server
+#   refuses to start if the two are on one filesystem.
+# - The image is FROM scratch: the server binary, its configuration and the
+#   world, no shell. It is pinned by digest and pushed to
+#   registry.goldentooth.net by controller/owner-bin/push-gt-image; no Flux
+#   image automation, since every image restart ends play sessions.
+# - No probes: a probe kill is an unclean end. After an unclean end the
+#   server holds, serving nothing, until a session runs
+#   `downdelving recover` in the container (RFD 0040 C2).
+# - No `replicas` field (the default is 1), so that
+#   `kubectl -n downdelving-world scale statefulset world --replicas=0`
+#   (his off-switch) is not undone by Flux.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: world
+  namespace: downdelving-world
+  labels:
+    app: downdelving-world
+spec:
+  serviceName: world
+  selector:
+    matchLabels:
+      app: downdelving-world
+  template:
+    metadata:
+      labels:
+        app: downdelving-world
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: oakheart
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # SIGTERM is a clean stop: connections drain (5 s) and the use log
+      # gets its `stop`.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # The SD card's hostPath is made root-owned; give it to the server's
+        # user, mode 0700. The only container that runs as root, and only this.
+        - name: second-copy-owner
+          image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+          command: ["sh", "-c", "chown 10001:10001 /second && chmod 0700 /second"]
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "FOWNER"]
+          volumeMounts:
+            - name: second
+              mountPath: /second
+      containers:
+        - name: server
+          # Filled in by controller/owner-bin/push-gt-world from the digest
+          # push-gt-image printed.
+          image: IMAGE_PENDING
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # Guaranteed QoS: least likely to be evicted on a shared node.
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /srv/world
+            - name: second
+              mountPath: /second
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: second
+          hostPath:
+            path: /var/lib/downdelving-world/second
+            type: DirectoryOrCreate
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path-nvme
+        resources:
+          requests:
+            storage: 5Gi
