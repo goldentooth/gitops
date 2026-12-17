@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: relabel
-          image: ghcr.io/goldentooth/theatre:352-4389ad8b9543281ecb7e6beb1c03abac4aae1461 # {"$imagepolicy": "flux-system:theatre"}
+          image: ghcr.io/goldentooth/theatre:353-11057dc79749c1d01d80af0f1f0247e1f9b22352 # {"$imagepolicy": "flux-system:theatre"}
           imagePullPolicy: Always
           command: ["/bin/sh", "-c"]
           args:
