@@ -3,9 +3,15 @@
 #
 # - Data on the node's NVMe (local-path-nvme, Retain), mounted at /srv/world:
 #   the data directory /srv/world/data and the pass directory /srv/world/pass.
-# - The ledger's second copy on the node's boot SD card: a hostPath outside
-#   /var/lib/longhorn (where the NVMe is mounted), at /second. The server
-#   refuses to start if the two are on one filesystem.
+# - The ledger's second copy on the node's boot SD card, at /second: a
+#   `local-path` volume, which the default provisioner makes under
+#   /opt/local-path-provisioner on the node's root filesystem (the SD card on
+#   a Pi 5; pds-data on norcross is one already), with nodeAffinity to the
+#   node the pod is on. The server refuses to start if the two copies are on
+#   one filesystem.
+# - Volumes are PVCs and an emptyDir only, no hostPath, so the pod passes
+#   PodSecurity `baseline` (the cluster default) and the namespace stays
+#   unlabelled.
 # - The image is FROM scratch: the server binary, its configuration and the
 #   world, no shell. It is pinned by digest and pushed to
 #   registry.goldentooth.net by controller/owner-bin/push-gt-image; no Flux
@@ -43,23 +49,6 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
-      initContainers:
-        # The SD card's hostPath is made root-owned; give it to the server's
-        # user, mode 0700. The only container that runs as root, and only this.
-        - name: second-copy-owner
-          image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
-          command: ["sh", "-c", "chown 10001:10001 /second && chmod 0700 /second"]
-          securityContext:
-            runAsUser: 0
-            runAsNonRoot: false
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
-              add: ["CHOWN", "FOWNER"]
-          volumeMounts:
-            - name: second
-              mountPath: /second
       containers:
         - name: server
           # Filled in by controller/owner-bin/push-gt-world from the digest
@@ -90,13 +79,15 @@ spec:
             - name: tmp
               mountPath: /tmp
       volumes:
-        - name: second
-          hostPath:
-            path: /var/lib/downdelving-world/second
-            type: DirectoryOrCreate
         - name: tmp
           emptyDir:
             sizeLimit: 1Gi
+  # The default, said plainly: deleting or scaling the StatefulSet keeps
+  # both claims, so neither copy of the ledger goes with it. (`local-path`
+  # deletes its volume only when its claim is deleted.)
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -106,3 +97,11 @@ spec:
         resources:
           requests:
             storage: 5Gi
+    - metadata:
+        name: second
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 1Gi
