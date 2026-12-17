@@ -15,4 +15,5 @@ resources:
   - newcombot
   - weirwood
   - github-app-token
+  - downdelving-world
 patches: []

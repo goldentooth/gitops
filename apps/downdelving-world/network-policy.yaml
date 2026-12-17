@@ -1,0 +1,15 @@
+---
+# Deny all ingress and egress for the world's pod. The server makes no
+# network connection and listens on none (its door is a Unix socket in the
+# data directory), so this costs nothing and makes it so whatever the code
+# does. `kubectl exec` goes through the kubelet, not the pod network.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all
+  namespace: downdelving-world
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

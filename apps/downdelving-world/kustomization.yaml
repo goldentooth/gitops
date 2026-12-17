@@ -1,0 +1,14 @@
+---
+# Downdelving: his world, one server on oakheart (downdelving/rfd RFD 0040
+# C2; the server and its image are downdelving/server, deploy/Dockerfile and
+# deploy/goldentooth-world.toml). Agent sessions on his Mac reach its front
+# door only through `kubectl exec` into the server's container, with the
+# namespaced token of rbac.yaml. Nothing here listens on the network: no
+# Service, no Ingress, and network-policy.yaml denies all traffic.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - network-policy.yaml
+  - statefulset.yaml

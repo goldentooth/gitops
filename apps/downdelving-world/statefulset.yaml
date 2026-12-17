@@ -1,0 +1,107 @@
+---
+# His world's server: one pod, world-0, pinned to oakheart (a Pi 5, Ubuntu).
+#
+# - Data on the node's NVMe (local-path-nvme, Retain), mounted at /srv/world:
+#   the data directory /srv/world/data and the pass directory /srv/world/pass.
+# - The ledger's second copy on the node's boot SD card, at /second: a
+#   `local-path` volume, which the default provisioner makes under
+#   /opt/local-path-provisioner on the node's root filesystem (the SD card on
+#   a Pi 5; pds-data on norcross is one already), with nodeAffinity to the
+#   node the pod is on. The server refuses to start if the two copies are on
+#   one filesystem.
+# - Volumes are PVCs and an emptyDir only, no hostPath, so the pod passes
+#   PodSecurity `baseline` (the cluster default) and the namespace stays
+#   unlabelled.
+# - The image is FROM scratch: the server binary, its configuration and the
+#   world, no shell. It is pinned by digest and pushed to
+#   registry.goldentooth.net by controller/owner-bin/push-gt-image; no Flux
+#   image automation, since every image restart ends play sessions.
+# - No probes: a probe kill is an unclean end. After an unclean end the
+#   server holds, serving nothing, until a session runs
+#   `downdelving recover` in the container (RFD 0040 C2).
+# - No `replicas` field (the default is 1), so that
+#   `kubectl -n downdelving-world scale statefulset world --replicas=0`
+#   (his off-switch) is not undone by Flux.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: world
+  namespace: downdelving-world
+  labels:
+    app: downdelving-world
+spec:
+  serviceName: world
+  selector:
+    matchLabels:
+      app: downdelving-world
+  template:
+    metadata:
+      labels:
+        app: downdelving-world
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: oakheart
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # SIGTERM is a clean stop: connections drain (5 s) and the use log
+      # gets its `stop`.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          # Filled in by controller/owner-bin/push-gt-world from the digest
+          # push-gt-image printed.
+          image: registry.goldentooth.net/downdelving-server:e2121fb2d535-wffc661d01b8a@sha256:5b843aeb5659daaebf7902c156d33bc5ccda71cb3ed51e044f4e3aeca6fc8e7f
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # Guaranteed QoS: least likely to be evicted on a shared node.
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /srv/world
+            - name: second
+              mountPath: /second
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+  # The default, said plainly: deleting or scaling the StatefulSet keeps
+  # both claims, so neither copy of the ledger goes with it. (`local-path`
+  # deletes its volume only when its claim is deleted.)
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path-nvme
+        resources:
+          requests:
+            storage: 5Gi
+    - metadata:
+        name: second
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 1Gi
