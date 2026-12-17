@@ -39,7 +39,10 @@ data:
     {"id":"manderly","name":"manderly","profile":"talos-manderly","selector":{"mac":"2c:cf:67:ed:02:1a"}}
   norcross.json: |
     {"id":"norcross","name":"norcross","profile":"talos-norcross","selector":{"mac":"88:a2:9e:1b:f0:26"}}
-  oakheart.json: |
-    {"id":"oakheart","name":"oakheart","profile":"talos-oakheart","selector":{"mac":"2c:cf:67:ec:ff:48"}}
+  # oakheart has no group while it holds the Downdelving world
+  # (apps/downdelving-world): if its SD card fails and it falls back to a
+  # network boot, matchbox serves it nothing, rather than a Talos install
+  # over the disks that hold the world's data and ledger. Put the line back
+  # (profile talos-oakheart, MAC 2c:cf:67:ec:ff:48) when the world moves.
   payne.json: |
     {"id":"payne","name":"payne","profile":"talos-payne","selector":{"mac":"2c:cf:67:ed:2f:d7"}}
