@@ -1,6 +1,6 @@
 ---
 # Discovers the cluster's public IP and updates Route53 A records for
-# public-facing services. Runs every 5 minutes.
+# public-facing services and home.goldentooth.net. Runs every 5 minutes.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -34,10 +34,14 @@ spec:
 
                   # Build a batch of UPSERT changes for all public records.
                   CHANGES=""
-                  for RECORD in pds.goldentooth.net "*.pds.goldentooth.net" weirwood.goldentooth.net; do
+                  # home.goldentooth.net: stable name for the home WAN IP (VPN endpoint).
+                  for RECORD in pds.goldentooth.net "*.pds.goldentooth.net" weirwood.goldentooth.net home.goldentooth.net; do
+                    # Route 53 returns a leading "*" as "\052", so match on that.
+                    LOOKUP="$RECORD"
+                    case "$RECORD" in '*.'*) LOOKUP="\\052${RECORD#?}";; esac
                     CURRENT=$(aws route53 list-resource-record-sets \
                       --hosted-zone-id "$ZONE_ID" \
-                      --query "ResourceRecordSets[?Name=='${RECORD}.' && Type=='A'].ResourceRecords[0].Value" \
+                      --query "ResourceRecordSets[?Name=='${LOOKUP}.' && Type=='A'].ResourceRecords[0].Value" \
                       --output text 2>/dev/null || echo "NONE")
                     if [ "$CURRENT" = "$PUBLIC_IP" ]; then
                       echo "$RECORD: already up to date"
