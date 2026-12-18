@@ -150,6 +150,11 @@ spec:
               - secretRef:
                   name: alertmanager-sns-credentials
 
+        # ntfy.sh URL for the phone-critical receiver (topic is a secret), mounted at
+        # /etc/alertmanager/secrets/alertmanager-ntfy-phone/url. Secret: alertmanager-ntfy-secret.yaml (SOPS).
+        secrets:
+          - alertmanager-ntfy-phone
+
       # Alert routing and notification config
       config:
         route:
@@ -167,6 +172,13 @@ spec:
                 - severity = "critical"
               repeat_interval: 12h
               continue: true
+            # Critical alerts also push to Nathan's phone via the public ntfy.sh relay
+            # (inner-circle infra/notify). Firing only, never resolved, to keep it quiet.
+            - receiver: 'phone-critical'
+              matchers:
+                - severity = "critical"
+              repeat_interval: 12h
+              continue: true
             - receiver: 'ntfy'
               matchers:
                 - severity =~ "critical|warning"
@@ -178,6 +190,13 @@ spec:
                   region: us-east-1
                 subject: '[goldentooth] {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}'
                 send_resolved: true
+          - name: 'phone-critical'
+            webhook_configs:
+              # Full URL (topic + templated title/message, template=1, priority=high) lives
+              # in the SOPS secret; same template idea as the 'ntfy' receiver below, shorter.
+              - url_file: /etc/alertmanager/secrets/alertmanager-ntfy-phone/url
+                send_resolved: false
+                max_alerts: 5
           - name: 'ntfy'
             webhook_configs:
               # ntfy message templating (v2.11+): template=1 makes ntfy parse the
