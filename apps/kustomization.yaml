@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
   - httpbin.yaml
   - metallb.yaml
-  - podinfo.yaml
   - jupyterlab.yaml
   - ollama.yaml
   - gym.yaml
