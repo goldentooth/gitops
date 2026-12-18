@@ -10,5 +10,6 @@ resources:
   - repository.yaml
   - operator.yaml
   - grafana-admin-secret.yaml
+  - alertmanager-sns-secret.yaml
   - alerts.yaml
   - flux-alerts.yaml

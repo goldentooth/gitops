@@ -142,6 +142,14 @@ spec:
             cpu: 50m
             memory: 64Mi
 
+        # AWS credentials for the email-critical SNS receiver (sigv4 falls back to
+        # these env vars). Secret: alertmanager-sns-secret.yaml (SOPS).
+        containers:
+          - name: alertmanager
+            envFrom:
+              - secretRef:
+                  name: alertmanager-sns-credentials
+
       # Alert routing and notification config
       config:
         route:
@@ -151,10 +159,25 @@ spec:
           group_interval: 5m
           repeat_interval: 4h
           routes:
+            # Critical alerts also go by email: SNS topic goldentooth-external-monitoring,
+            # whose confirmed email subscription is alerts@goldentooth.net (the same path
+            # as the external PDS check). ntfy alone reached nobody (0 subscribers).
+            - receiver: 'email-critical'
+              matchers:
+                - severity = "critical"
+              repeat_interval: 12h
+              continue: true
             - receiver: 'ntfy'
               matchers:
                 - severity =~ "critical|warning"
         receivers:
+          - name: 'email-critical'
+            sns_configs:
+              - topic_arn: 'arn:aws:sns:us-east-1:665449637458:goldentooth-external-monitoring'
+                sigv4:
+                  region: us-east-1
+                subject: '[goldentooth] {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}'
+                send_resolved: true
           - name: 'ntfy'
             webhook_configs:
               # ntfy message templating (v2.11+): template=1 makes ntfy parse the
