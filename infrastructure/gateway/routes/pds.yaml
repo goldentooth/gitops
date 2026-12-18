@@ -9,6 +9,13 @@ spec:
     - name: goldentooth
       namespace: gateway
       sectionName: https
+    # Internet-facing (see infrastructure/gateway/gateway-public.yaml).
+    - name: goldentooth-public
+      namespace: gateway
+      sectionName: pds
+    - name: goldentooth-public
+      namespace: gateway
+      sectionName: pds-handles
   hostnames:
     - pds.goldentooth.net
     - "*.pds.goldentooth.net"

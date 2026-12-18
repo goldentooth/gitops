@@ -13,6 +13,10 @@ spec:
     - name: goldentooth
       namespace: gateway
       sectionName: https
+    # Internet-facing (see infrastructure/gateway/gateway-public.yaml).
+    - name: goldentooth-public
+      namespace: gateway
+      sectionName: weirwood
   hostnames:
     - weirwood.goldentooth.net
   rules:

@@ -1,0 +1,59 @@
+---
+# Internet-facing gateway. The home router's only port forward for the cluster
+# (UniFi "Goldentooth Ingress", WAN tcp/443) points at this Gateway's pinned
+# LoadBalancer IP, 10.4.11.30, and nothing else.
+#
+# Why a second gateway: until 2026-12-18 the forward pointed at the main
+# `goldentooth` gateway, whose HTTPS listener has no hostname, so every
+# HTTPRoute in the cluster (Prometheus, the MCP server, Hubble, ntfy, ...)
+# answered from the internet to anyone who sent the right Host header; the
+# names are in certificate-transparency logs. Internal services stay on the
+# main gateway (10.4.11.1), which is no longer forwarded.
+#
+# Only these names are served here, each on its own listener, and only routes
+# from the pds and weirwood namespaces may attach. To publish something new,
+# add a listener and its namespace below, deliberately.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: goldentooth-public
+  namespace: gateway
+spec:
+  gatewayClassName: cilium
+  infrastructure:
+    annotations:
+      # Pinned: the UniFi forward targets this address. Inside 10.4.11.0/24
+      # (the only range the router routes to the cluster); free on 2026-12-18
+      # (allocated: .1, .3, .8, .20).
+      metallb.universe.tf/loadBalancerIPs: 10.4.11.30
+  listeners:
+    - name: pds
+      hostname: pds.goldentooth.net
+      protocol: HTTPS
+      port: 443
+      tls: &tls
+        mode: Terminate
+        certificateRefs:
+          - name: gateway-tls-public
+            namespace: gateway
+      allowedRoutes: &allowed
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [pds, weirwood]
+    # PDS handle subdomains (alice.pds.goldentooth.net).
+    - name: pds-handles
+      hostname: "*.pds.goldentooth.net"
+      protocol: HTTPS
+      port: 443
+      tls: *tls
+      allowedRoutes: *allowed
+    - name: weirwood
+      hostname: weirwood.goldentooth.net
+      protocol: HTTPS
+      port: 443
+      tls: *tls
+      allowedRoutes: *allowed

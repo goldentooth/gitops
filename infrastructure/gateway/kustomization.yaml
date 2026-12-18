@@ -7,6 +7,7 @@ resources:
   - certificate.yaml
   - certificate-public.yaml
   - gateway.yaml
+  - gateway-public.yaml
   - reference-grant.yaml
   - ddns-rbac.yaml
   - ddns-secret.yaml
