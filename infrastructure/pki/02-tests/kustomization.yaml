@@ -8,7 +8,12 @@ kind: Kustomization
 # able to resolve the *.goldentooth.net name in-cluster — which is intermittent
 # because CoreDNS forwards goldentooth.net to public resolvers. DNS-01
 # (dns01-test-certificate) validates the ACME path reliably and is what we use.
+#
+# 2026-12-18: dns01-test-certificate was retired too. It exercised step-ca-acme,
+# which no real certificate uses, and a step-ca timeout on Dec 10 left its order
+# pending for 8 days with a critical CertificateRenewalOverdue firing. The real
+# DNS-01 path (letsencrypt + Route 53, gateway-tls-public) has renewed 6 times
+# and is covered by CertificateExpiringSoon / CertificateRenewalOverdue.
 resources:
   - canary-certificate.yaml
-  - dns01-test-certificate.yaml
   - test-certificate.yaml
