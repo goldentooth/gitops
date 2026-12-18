@@ -41,6 +41,8 @@ spec:
               envFrom:
                 - secretRef:
                     name: newcombot-backup-credentials
+                - secretRef:
+                    name: newcombot-backup-aws-credentials
               volumeMounts:
                 - name: config
                   mountPath: /etc/backup

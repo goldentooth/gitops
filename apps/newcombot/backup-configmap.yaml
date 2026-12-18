@@ -15,6 +15,17 @@ data:
     secret_access_key = RCLONE_SEAWEEDFS_SECRET_KEY
     force_path_style = true
     no_check_bucket = true
+
+    # Off-cluster copy (SeaweedFS data itself is not backed up). Bucket is versioned with a
+    # 30-day noncurrent expiry, so the hourly overwrite keeps 30 days of history.
+    [aws]
+    type = s3
+    provider = AWS
+    region = us-east-1
+    env_auth = false
+    access_key_id = RCLONE_AWS_ACCESS_KEY
+    secret_access_key = RCLONE_AWS_SECRET_KEY
+    no_check_bucket = true
   backup.sh: |
     #!/bin/sh
     set -e
@@ -28,10 +39,15 @@ data:
     # secret keys are base64 and can contain '/' (base64 has no '|').
     sed -e "s|RCLONE_SEAWEEDFS_ACCESS_KEY|$SEAWEEDFS_ACCESS_KEY|" \
         -e "s|RCLONE_SEAWEEDFS_SECRET_KEY|$SEAWEEDFS_SECRET_KEY|" \
+        -e "s|RCLONE_AWS_ACCESS_KEY|$AWS_ACCESS_KEY_ID|" \
+        -e "s|RCLONE_AWS_SECRET_KEY|$AWS_SECRET_ACCESS_KEY|" \
         /etc/backup/rclone.conf > /tmp/rclone.conf
 
     echo "Syncing to SeaweedFS S3..."
     rclone sync /tmp/backup/ seaweedfs:newcombot-backup/db/ --config /tmp/rclone.conf
+
+    echo "Copying to AWS S3 (off-cluster)..."
+    rclone copyto /tmp/backup/newcombot.sqlite aws:goldentooth-pds-backup/newcombot/newcombot.sqlite --config /tmp/rclone.conf
 
     rm -f /tmp/rclone.conf
     echo "Backup complete at $(date -u)"
