@@ -31,9 +31,12 @@ spec:
 
   values:
     # Resource limits appropriate for Pi cluster
+    # CPU limit 100m -> 300m (2026-12-19): probes arrive in bursts, so the
+    # exporter averaged 4m but was throttled in 35% of CFS periods and
+    # CPUThrottlingHigh fired. The request stays as it was.
     resources:
       limits:
-        cpu: 100m
+        cpu: 300m
         memory: 64Mi
       requests:
         cpu: 50m
