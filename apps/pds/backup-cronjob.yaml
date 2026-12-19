@@ -28,8 +28,20 @@ spec:
               command: ["/bin/sh", "-c"]
               args:
                 - |
-                  sqlite3 /pds/account.sqlite ".backup /tmp/backup/account.sqlite"
-                  sqlite3 /pds/sequencer.sqlite ".backup /tmp/backup/sequencer.sqlite"
+                  set -e
+                  mkdir -p /tmp/backup/db /tmp/backup/actors
+                  sqlite3 /pds/account.sqlite ".backup /tmp/backup/db/account.sqlite"
+                  sqlite3 /pds/sequencer.sqlite ".backup /tmp/backup/db/sequencer.sqlite"
+                  # Each account's repo (store.sqlite) and signing key live under
+                  # actors/<prefix>/<did>/. Without them a restore has accounts but no repos.
+                  for d in /pds/actors/*/*/; do
+                    [ -f "$d/store.sqlite" ] || continue
+                    rel=${d#/pds/actors/}
+                    mkdir -p "/tmp/backup/actors/$rel"
+                    sqlite3 "$d/store.sqlite" ".backup /tmp/backup/actors/$rel/store.sqlite"
+                    [ -f "$d/key" ] && cp "$d/key" "/tmp/backup/actors/$rel/key"
+                  done
+                  echo "staged $(find /tmp/backup/actors -name store.sqlite | wc -l) actor stores"
               volumeMounts:
                 - name: pds-data
                   mountPath: /pds
