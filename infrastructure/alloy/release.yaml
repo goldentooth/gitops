@@ -214,6 +214,20 @@ spec:
               }
             }
 
+            // MetalLB speakers: memberlist join and ping failures while
+            // peers restart. All seen 2026-12-19 fell in the 3 minutes of
+            // the speakers' rollout restart (15:45-15:48Z), with 0 crash
+            // restarts in 7 days; a peer that stays down shows up as a
+            // crash-looping pod or NodeDown instead.
+            stage.match {
+              selector = "{namespace=\"metallb-system\", container=\"speaker\"}"
+
+              stage.drop {
+                expression          = "Failed to join [0-9.]+:7946: dial tcp [0-9.]+:7946: connect: connection refused|Failed to send UDP ping.*use of closed network connection"
+                drop_counter_reason = "metallb_peer_restarting"
+              }
+            }
+
             // cert-manager: an info-level conflict retry, normal with the
             // 2h canary and 24h step-ca certificates (~100 a day).
             stage.match {
