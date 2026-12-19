@@ -27,6 +27,14 @@ spec:
       static:
         - https://goldentooth.net/
         - https://clog.goldentooth.net/
+        # The public gateway's other two sites (2026-12-19). From inside the
+        # cluster both names resolve to the home IP, so these probes cross the
+        # router and goldentooth-public, the path gitops #27 broke for ~10
+        # minutes that day with nothing alerting. (pds.goldentooth.net resolves
+        # to the internal gateway here, so its public path is watched by the
+        # Route 53 health check instead.)
+        - https://weirwood.goldentooth.net/about
+        - https://headscale.hellholt.net/health
       labels:
         # Custom labels attached to all metrics from these probes
         environment: external
