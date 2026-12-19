@@ -11,7 +11,8 @@
 # main gateway (10.4.11.1), which is no longer forwarded.
 #
 # Only these names are served here, each on its own listener, and only routes
-# from the pds and weirwood namespaces may attach. To publish something new,
+# from the pds and weirwood namespaces may attach (plus one TLS passthrough
+# listener for headscale.hellholt.net, admitting only the headscale namespace). To publish something new,
 # add a listener and its namespace below, deliberately.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -57,3 +58,19 @@ spec:
       port: 443
       tls: *tls
       allowedRoutes: *allowed
+    # Headscale on lefford (headscale.yaml): TLS passed through unopened by SNI;
+    # lefford's Traefik terminates it. Only TLSRoutes from the headscale namespace.
+    - name: headscale
+      hostname: headscale.hellholt.net
+      protocol: TLS
+      port: 443
+      tls:
+        mode: Passthrough
+      allowedRoutes:
+        kinds:
+          - kind: TLSRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: headscale
