@@ -83,6 +83,15 @@ spec:
 
     # CA Injector resource limits
     cainjector:
+      # Every caBundle here comes from a Secret (inject-ca-from-secret on the
+      # cert-manager and approver-policy webhooks); nothing uses inject-ca-from
+      # a Certificate. The Certificate data source indexed every Secret carrying
+      # a certificate-name annotation, including Cilium's copies in
+      # cilium-secrets, and logged "unable to fetch certificate that owns the
+      # secret" for each (~45 a day, more at every renewal). Turning the unused
+      # source off stops that at the source and saves memory.
+      extraArgs:
+        - --enable-certificates-data-source=false
       resources:
         requests:
           cpu: 10m
