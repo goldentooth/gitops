@@ -237,16 +237,23 @@ spec:
       persistence:
         enabled: false  # No PVC, uses emptyDir by default
 
+      # At 80% of a 256Mi limit on 2026-12-19; raised so dashboard load
+      # does not OOM it.
       resources:
         limits:
           cpu: 200m
-          memory: 256Mi
+          memory: 448Mi
         requests:
           cpu: 100m
-          memory: 128Mi
+          memory: 192Mi
 
       service:
         type: ClusterIP
+
+      # Without the release label Prometheus never selected this monitor.
+      serviceMonitor:
+        labels:
+          release: monitoring-kube-prometheus-stack
 
       # Datasource auto-configured to point to Prometheus in same namespace
       # This is done automatically by the chart

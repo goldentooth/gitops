@@ -69,6 +69,15 @@ spec:
       # Limits - retention and ingestion
       limits_config:
         retention_period: 168h  # 7 days
+        # One ingester: stream sharding has nothing to shard across, and its
+        # rate store polled our own ingester and timed out ~100 times an hour
+        # ("unable to get stream rates from ingester", Dec 2026).
+        shard_streams:
+          enabled: false
+        # Query guards: big sentinel queries OOM-killed Loki on 2026-12-18.
+        max_entries_limit_per_query: 5000
+        max_query_parallelism: 4
+        query_timeout: 2m
 
       # Compactor handles retention enforcement and chunk compaction
       compactor:
@@ -95,13 +104,15 @@ spec:
                     operator: In
                     values: [manderly, norcross, oakheart, payne]
 
+      # Was cpu 250m / memory 512Mi: 19% of CPU periods throttled and an
+      # OOMKill on 2026-12-18. payne (Pi 5, 16 GB) has room.
       resources:
         limits:
-          cpu: 250m
-          memory: 512Mi
+          cpu: 1000m
+          memory: 1Gi
         requests:
-          cpu: 100m
-          memory: 256Mi
+          cpu: 200m
+          memory: 512Mi
 
       # Loki's data lives on node-local NVMe, not SeaweedFS. The SeaweedFS FUSE mount
       # (weed 4.25) answered interrupted reads with EIO; Loki's volume showed the same
@@ -158,3 +169,14 @@ spec:
     # Disable test pod
     test:
       enabled: false
+
+    # Let Prometheus scrape Loki (discards, OOMs and rate-store failures were
+    # invisible before 2026-12-19). The MetricsInstance is for the retired
+    # Grafana Agent Operator, whose CRD is not installed.
+    monitoring:
+      serviceMonitor:
+        enabled: true
+        labels:
+          release: monitoring-kube-prometheus-stack
+        metricsInstance:
+          enabled: false

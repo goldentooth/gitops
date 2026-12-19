@@ -20,12 +20,26 @@ spec:
     hostNetwork: true
     hostPID: true
 
-    # Prometheus ServiceMonitor configuration
-    # This creates the ServiceMonitor in the monitoring namespace
-    # so Prometheus can discover and scrape node-exporter targets
+    # Prometheus ServiceMonitor configuration.
+    # The ServiceMonitor lives in this release's namespace, next to the Service.
+    # It used to be created in `monitoring` with no namespaceSelector, so it
+    # selected Services in `monitoring` only and found 0 targets: every node
+    # alert (NodeDown, NodeHighCPU, NodeDiskPressure, ...) was dead until
+    # 2026-12-19. Prometheus's serviceMonitorNamespaceSelector is {} (all
+    # namespaces), so the release label below is all it needs.
     prometheus:
       monitor:
         enabled: true
-        namespace: monitoring  # Create ServiceMonitor here, not in monitoring-privileged
         additionalLabels:
           release: monitoring-kube-prometheus-stack  # Prometheus discovery label
+        relabelings:
+          # job="node-exporter" is what the NodeDown rule (and the
+          # kube-prometheus-stack node rules) select; the chart default is
+          # the Service name, prometheus-node-exporter.
+          - action: replace
+            targetLabel: job
+            replacement: node-exporter
+          # instance is IP:9100; add the node's name for readable alerts.
+          - action: replace
+            sourceLabels: [__meta_kubernetes_pod_node_name]
+            targetLabel: node

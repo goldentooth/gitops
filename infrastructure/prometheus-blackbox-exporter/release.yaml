@@ -55,8 +55,11 @@ spec:
 
     # ServiceMonitor for Prometheus to scrape blackbox-exporter's own metrics
     # (not the probe results - those come via the Probe CRD)
+    # (`serviceMonitor.enabled` only makes per-target monitors from
+    # `serviceMonitor.targets`, of which there are none; selfMonitor is the
+    # exporter's own metrics.)
     serviceMonitor:
-      enabled: true
-      defaults:
+      selfMonitor:
+        enabled: true
         labels:
-          release: kube-prometheus-stack
+          release: monitoring-kube-prometheus-stack

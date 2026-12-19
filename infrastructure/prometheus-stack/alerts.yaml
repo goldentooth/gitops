@@ -23,16 +23,16 @@ spec:
           labels:
             severity: critical
           annotations:
-            summary: "Node {{ $labels.instance }} is down"
+            summary: "Node {{ $labels.node }} is down"
             description: "Node exporter on {{ $labels.instance }} has been unreachable for 5 minutes."
 
         - alert: NodeHighCPU
-          expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+          expr: 100 - (avg by(instance, node) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "High CPU on {{ $labels.instance }}"
+            summary: "High CPU on {{ $labels.node }}"
             description: "CPU usage on {{ $labels.instance }} has been above 90% for 10 minutes."
 
         - alert: NodeHighMemory
@@ -41,25 +41,25 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: "High memory on {{ $labels.instance }}"
+            summary: "High memory on {{ $labels.node }}"
             description: "Memory usage on {{ $labels.instance }} is above 90%."
 
         - alert: NodeDiskPressure
-          expr: (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|fuse.lxcfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|fuse.lxcfs"}) * 100 > 85
+          expr: (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|overlay"}) * 100 > 85
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "Disk filling up on {{ $labels.instance }}"
+            summary: "Disk filling up on {{ $labels.node }}"
             description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanize }}% full."
 
         - alert: NodeDiskCritical
-          expr: (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|fuse.lxcfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|fuse.lxcfs"}) * 100 > 95
+          expr: (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|fuse.lxcfs|squashfs|overlay"}) * 100 > 95
           for: 5m
           labels:
             severity: critical
           annotations:
-            summary: "Disk nearly full on {{ $labels.instance }}"
+            summary: "Disk nearly full on {{ $labels.node }}"
             description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanize }}% full. Immediate action required."
 
         - alert: NodeNotReady
@@ -103,14 +103,11 @@ spec:
             summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} replica mismatch"
             description: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has {{ $value }} ready replicas but expects {{ $labels.spec_replicas }}."
 
-        - alert: PVCAlmostFull
-          expr: kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes * 100 > 85
-          for: 10m
-          labels:
-            severity: warning
-          annotations:
-            summary: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} almost full"
-            description: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is {{ $value | humanize }}% full."
+        # PVCAlmostFull (kubelet_volume_stats_*) was removed on 2026-12-19:
+        # local-path and SeaweedFS volumes never emit those metrics, so it
+        # could not fire. local-path volumes are directories on node
+        # filesystems (/var/mnt/usb, the NVMe mounts, /opt/local-path-provisioner),
+        # which NodeDiskPressure and NodeDiskCritical watch.
 
     # -----------------------------------------------------------------
     # Observability stack self-monitoring
@@ -126,14 +123,10 @@ spec:
             summary: "Prometheus storage is filling up"
             description: "Prometheus TSDB is using {{ $value | humanize }}% of its 16Gi PVC."
 
-        - alert: LokiStorageFilling
-          expr: kubelet_volume_stats_used_bytes{namespace="monitoring",persistentvolumeclaim=~".*loki.*"} / kubelet_volume_stats_capacity_bytes * 100 > 80
-          for: 30m
-          labels:
-            severity: warning
-          annotations:
-            summary: "Loki storage is filling up"
-            description: "Loki PVC is {{ $value | humanize }}% full."
+        # LokiStorageFilling was removed on 2026-12-19 for the same reason as
+        # PVCAlmostFull: no kubelet_volume_stats for local-path. Loki's volume
+        # is a directory on payne's NVMe filesystem, covered by the node disk
+        # alerts; its 7-day retention bounds it.
 
     # -----------------------------------------------------------------
     # Backup health
