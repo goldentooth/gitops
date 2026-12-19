@@ -11,21 +11,22 @@ spec:
     kind: GitRepository
     name: local-path-provisioner
   patches:
-    # Step 1 of 2 (2026-12-19): mark the objects the three local-path
-    # Kustomizations all build (the upstream StorageClass/local-path,
+    # (2026-12-19) Mark the objects the three local-path
+    # Kustomizations all built (the upstream StorageClass/local-path,
     # ClusterRole/local-path-provisioner-role, ClusterRoleBinding/
     # local-path-provisioner-bind, and the Namespace) as never-prune, so the
     # next step can take them out of the usb and nvme builds without Flux
     # deleting them. All three re-applied them every 10 minutes, flipping
     # the binding's subject namespace and ownership labels (~25k
     # "configured" events each since June).
+    # The Namespace is owned by namespace.yaml (privileged labels, prune
+    # disabled), not built here as well (2026-12-19).
     - patch: |-
+        $patch: delete
         apiVersion: v1
         kind: Namespace
         metadata:
           name: any
-          annotations:
-            kustomize.toolkit.fluxcd.io/prune: disabled
       target:
         kind: Namespace
     - patch: |-

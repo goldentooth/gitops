@@ -53,68 +53,50 @@ spec:
         kind: ConfigMap
         name: local-path-config
 
-    # Patch 3: keep the namespace privileged.
-    # The upstream manifest ships its own Namespace, which targetNamespace renames to
-    # ours. This Kustomization then owns it and strips the pod-security labels set in
-    # namespace.yaml, so the provisioner's helper pod (which mounts a hostPath to
-    # create the volume directory) is rejected: `violates PodSecurity "baseline"`.
-    # Found 2026-12-01 when the first local-path-nvme volume failed to provision.
-    - patch: |-
-        apiVersion: v1
-        kind: Namespace
-        metadata:
-          name: local-path-storage
-          labels:
-            pod-security.kubernetes.io/enforce: privileged
-            pod-security.kubernetes.io/audit: privileged
-            pod-security.kubernetes.io/warn: privileged
-      target:
-        kind: Namespace
-
-    # Step 1 of 2 (2026-12-19): mark the objects the three local-path
-    # Kustomizations all build (the upstream StorageClass/local-path,
+    # Patch 3 (2026-12-19): build only this instance's own objects.
+    # The upstream ./deploy also carries cluster-scoped objects the base
+    # local-path-provisioner Kustomization owns (StorageClass/local-path,
     # ClusterRole/local-path-provisioner-role, ClusterRoleBinding/
-    # local-path-provisioner-bind, and the Namespace) as never-prune, so the
-    # next step can take them out of the usb and nvme builds without Flux
-    # deleting them. All three re-applied them every 10 minutes, flipping
-    # the binding's subject namespace and ownership labels (~25k
-    # "configured" events each since June).
+    # local-path-provisioner-bind) and a Namespace. All three Kustomizations
+    # re-applied them every 10 minutes, flipping the binding's subject and
+    # ownership labels (~25k "configured" events each since June). The base
+    # Kustomization now owns the shared objects; this instance's StorageClass
+    # is storageclass.yaml, its binding is rbac-fix.yaml, and its Namespace
+    # (with the privileged pod-security labels the helper pods need) is
+    # namespace.yaml. All of those carry prune: disabled, so this change
+    # does not delete them.
     - patch: |-
+        $patch: delete
         apiVersion: v1
         kind: Namespace
         metadata:
           name: any
-          annotations:
-            kustomize.toolkit.fluxcd.io/prune: disabled
       target:
         kind: Namespace
     - patch: |-
+        $patch: delete
         apiVersion: storage.k8s.io/v1
         kind: StorageClass
         metadata:
           name: local-path
-          annotations:
-            kustomize.toolkit.fluxcd.io/prune: disabled
       target:
         kind: StorageClass
         name: local-path
     - patch: |-
+        $patch: delete
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
           name: local-path-provisioner-role
-          annotations:
-            kustomize.toolkit.fluxcd.io/prune: disabled
       target:
         kind: ClusterRole
         name: local-path-provisioner-role
     - patch: |-
+        $patch: delete
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRoleBinding
         metadata:
           name: local-path-provisioner-bind
-          annotations:
-            kustomize.toolkit.fluxcd.io/prune: disabled
       target:
         kind: ClusterRoleBinding
         name: local-path-provisioner-bind
