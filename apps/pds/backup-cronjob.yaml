@@ -25,6 +25,11 @@ spec:
           initContainers:
             - name: sqlite-backup
               image: keinos/sqlite3:latest
+              # The actor stores are WAL databases in root-owned 0755 folders: sqlite
+              # must create their -shm beside them even to read, so this container
+              # runs as root (as the PDS does) with a writable mount. It only reads.
+              securityContext:
+                runAsUser: 0
               command: ["/bin/sh", "-c"]
               args:
                 - |
@@ -45,7 +50,6 @@ spec:
               volumeMounts:
                 - name: pds-data
                   mountPath: /pds
-                  readOnly: true
                 - name: backup-staging
                   mountPath: /tmp/backup
           containers:
