@@ -90,6 +90,11 @@ spec:
           9fHUB6QtwkLL+b39OTxaWyICIQDVQqhIzIWoQStr4EpACmzsgOe24PFTR2dkmKHo
           J4y32A==
           -----END CERTIFICATE-----
+        # SSH CA public keys (infra/ssh-ca in ndouglas/small-council). sshd
+        # trusts the user key (TrustedUserCAKeys); clients trust the host key
+        # (@cert-authority in known_hosts).
+        ssh_host_ca: ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBG/sJWYFjmHEhAQUSKe2lIKNpEjcU2ZJL+MgVF/qJ7U1LYXoGiw0Z18UiZn+NrWkZCYoeDgedOfmyCNXbJOIyvs=
+        ssh_user_ca: ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBBr44ZR7NuaO2Ze6ohiFnzu3Kho40DzkkaciOckELAJFzDhuZsapdvD82822DlGI4nqmRpKPeZuGLsbJ4dDlnqA=
       secrets:
         x509:
           # The intermediate CA key is already encrypted with the CA password
@@ -103,6 +108,29 @@ spec:
             9opjyjjHQlmtz1nSG55GxANdAOHm++4ZVneBGCiXn75C26HeMVSpqSQKLrarjGFc
             jUcg52epYiRoyWFEnyvlSvhbnP4j1JDhIKteqqy5qSk=
             -----END EC PRIVATE KEY-----
+        # The SSH CA keys, encrypted with the CA password (the same one as the
+        # intermediate's; step-ca uses --password-file for them when no
+        # ssh-*-password is given), so they are safe inline like the key above.
+        ssh:
+          enabled: true
+          host_ca_key: |
+            -----BEGIN EC PRIVATE KEY-----
+            Proc-Type: 4,ENCRYPTED
+            DEK-Info: AES-256-CBC,bf5e12add08ded86f8220d32a745eaae
+
+            pHID5VF40kVjWlJ4lanyOWmxbRNJSUzJaN7AMEj1AeNQYPjPCG1HVgHAI3Htz3xH
+            sDH3ZLZdRkgu1GuXo2vY2EsM/07QdFj+ontQAUAsCrX9dUWUwX7wrhpI6RA0u5jz
+            o0Hw3E7kjgLtAKMr0Xq0YddWkFUHEdGbQdoRnF+P5u8=
+            -----END EC PRIVATE KEY-----
+          user_ca_key: |
+            -----BEGIN EC PRIVATE KEY-----
+            Proc-Type: 4,ENCRYPTED
+            DEK-Info: AES-256-CBC,6610e683d7dde3150d86a888a245a6e2
+
+            1t1e3KGVwp7mn3CbF9qvj1chFuaKRFtBABDYdj743wm0tEzUqOQ/BtAfLWD3PZzC
+            3Bex7lf+f4n442gOCvXZ5tggmpXDTlOQMS4vx72e7IGRxKOau67zBD56YoL+O/py
+            b8gDltLdMcHNrs6zm7Gj+xaFlwiebo8lasukYDDml4A=
+            -----END EC PRIVATE KEY-----
       config:
         files:
           ca.json:
@@ -110,6 +138,9 @@ spec:
             federatedRoots: []
             crt: /home/step/certs/intermediate_ca.crt
             key: /home/step/secrets/intermediate_ca_key
+            ssh:
+              hostKey: /home/step/secrets/ssh_host_ca_key
+              userKey: /home/step/secrets/ssh_user_ca_key
             address: ":9000"
             insecureAddress: ""
             dnsNames:
@@ -182,6 +213,74 @@ spec:
                           "keyUsage": ["digitalSignature"],
                           "extKeyUsage": ["clientAuth"]
                         }
+                # SSH certificates (infra/ssh-ca in ndouglas/small-council).
+                # Like downdelving-mac: public key only, no encryptedKey and no
+                # password; the private keys were made on the Mac and stay in
+                # ~/.step/ssh-nathan.key.json and ~/.step/ssh-hosts.key.json
+                # (copies in Vaultwarden, ssh-ca/*). Revoke a key by deleting
+                # its provisioner here.
+                #
+                # ssh-nathan: user certificates for nathan and nothing else
+                # (the template fixes type, key id and principal), 16 h.
+                - type: JWK
+                  name: ssh-nathan
+                  key:
+                    use: sig
+                    kty: EC
+                    kid: "C31Wly2_XSdY6NbB6qnLkw25JZpKQ1b28hT-GOtI8YY"
+                    crv: P-256
+                    alg: ES256
+                    x: "VIik5DG_v0kh7d3UvCFe_doryLDapiLHU3L75ByXnx4"
+                    y: "sBPQbkNJgHlB5t-5GiRMoY0nT4AigoI40fbNzTzgcV0"
+                  claims:
+                    enableSSHCA: true
+                    minUserSSHCertDuration: 5m
+                    defaultUserSSHCertDuration: 16h
+                    maxUserSSHCertDuration: 24h
+                  options:
+                    ssh:
+                      template: |
+                        {"type": "user", "keyId": "nathan", "principals": ["nathan"], "extensions": {"permit-pty": "", "permit-port-forwarding": "", "permit-agent-forwarding": "", "permit-X11-forwarding": "", "permit-user-rc": ""}, "criticalOptions": {}}
+                    # SSH only: any X.509 request gets a name the x509
+                    # policy below refuses.
+                    x509:
+                      template: |
+                        {"subject": {"commonName": "ssh-only.invalid"}, "sans": [{"type": "dns", "value": "ssh-only.invalid"}]}
+                # ssh-hosts: host certificates, used from the Mac when a host is
+                # enrolled (60 days); the host renews its own through sshpop.
+                - type: JWK
+                  name: ssh-hosts
+                  key:
+                    use: sig
+                    kty: EC
+                    kid: "eD68z5cDmlBthBInQhdAWGOcEmFTWapgTwRxZYqxWIw"
+                    crv: P-256
+                    alg: ES256
+                    x: "1V05x42D1Zgvg7r6Ed9FBD-K5KevW4_lPLju-neNoos"
+                    y: "WFnZHhAGqN-UobvDIZxaaNyeKmFS-LfucJSfDbPxqcs"
+                  claims:
+                    enableSSHCA: true
+                    minHostSSHCertDuration: 5m
+                    defaultHostSSHCertDuration: 1440h
+                    maxHostSSHCertDuration: 2160h
+                  options:
+                    ssh:
+                      template: |
+                        {"type": "host", "keyId": {{ toJson .KeyID }}, "principals": {{ toJson .Principals }}, "extensions": {}, "criticalOptions": {}}
+                    # SSH only: any X.509 request gets a name the x509
+                    # policy below refuses.
+                    x509:
+                      template: |
+                        {"subject": {"commonName": "ssh-only.invalid"}, "sans": [{"type": "dns", "value": "ssh-only.invalid"}]}
+                # sshpop: a host renews its certificate with the certificate
+                # itself (step ssh renew). Host certificates only.
+                - type: SSHPOP
+                  name: sshpop
+                  claims:
+                    enableSSHCA: true
+                    minHostSSHCertDuration: 5m
+                    defaultHostSSHCertDuration: 1440h
+                    maxHostSSHCertDuration: 2160h
                 - type: ACME
                   name: acme
                   claims:
@@ -189,6 +288,24 @@ spec:
                     maxTLSCertDuration: 24h
                     minTLSCertDuration: 5m
               policy:
+                ssh:
+                  host:
+                    allow:
+                      dns:
+                        # one label per *: the tailnet names need their own line
+                        - "*.hellholt.net"
+                        - "*.tail.hellholt.net"
+                        - "*.goldentooth.net"
+                        - "lefford"
+                        - "uller"
+                      ip:
+                        - "192.168.1.0/24"
+                        - "100.64.0.0/10"
+                  user:
+                    allow:
+                      principal:
+                        - "nathan"
+                        - "council"
                 x509:
                   allow:
                     dns:
