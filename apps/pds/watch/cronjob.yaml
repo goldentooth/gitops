@@ -1,0 +1,59 @@
+---
+# Daily read-only check of the PDS: version vs upstream, health, sign-up policy,
+# accounts vs accounts.json, per-account rates, relay status, TLS expiry.
+# Script and what it alerts on: pds_watch.py. Runbook: small-council
+# plans/pds-maintenance.md. Latest result:
+#   kubectl -n pds get cm pds-watch-state -o jsonpath='{.data.last\.json}'
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pds-watch
+  namespace: pds
+  labels:
+    app: pds-watch
+spec:
+  schedule: "17 11 * * *"
+  timeZone: "UTC"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1200
+      template:
+        metadata:
+          labels:
+            app: pds-watch
+        spec:
+          serviceAccountName: pds-watch
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: watch
+              image: python:3.13-alpine
+              command: ["python3", "-I", "/etc/pds-watch/pds_watch.py"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 48Mi
+                limits:
+                  cpu: 250m
+                  memory: 128Mi
+              volumeMounts:
+                - name: conf
+                  mountPath: /etc/pds-watch
+                  readOnly: true
+          volumes:
+            - name: conf
+              configMap:
+                name: pds-watch

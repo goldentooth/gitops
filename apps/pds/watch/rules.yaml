@@ -1,0 +1,29 @@
+---
+# The watch itself: alert if it hasn't succeeded for 30 h or its last job failed.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pds-watch
+  namespace: pds
+  labels:
+    release: monitoring-kube-prometheus-stack
+spec:
+  groups:
+    - name: pds-watch
+      rules:
+        - alert: PDSWatchNotRunning
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="pds",cronjob="pds-watch"} > 30 * 3600
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "pds-watch hasn't succeeded in 30 hours"
+            description: "The daily PDS check (pds/pds-watch) last succeeded {{ $value | humanizeDuration }} ago."
+        - alert: PDSWatchJobFailed
+          expr: kube_job_status_failed{namespace="pds",job_name=~"pds-watch-.*"} > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "A pds-watch run failed"
+            description: "Job {{ $labels.job_name }} failed; see its logs."

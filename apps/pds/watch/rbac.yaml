@@ -1,0 +1,36 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pds-watch
+  namespace: pds
+---
+# The watch keeps its state in one ConfigMap (pds-watch-state), which it creates on
+# its first run. create can't be limited by name; get/update are.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pds-watch
+  namespace: pds
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["pds-watch-state"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pds-watch
+  namespace: pds
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pds-watch
+subjects:
+  - kind: ServiceAccount
+    name: pds-watch
+    namespace: pds
