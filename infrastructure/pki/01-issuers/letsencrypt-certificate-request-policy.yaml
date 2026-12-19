@@ -1,0 +1,32 @@
+---
+# CertificateRequestPolicy for the public Let's Encrypt certificate
+# (gateway/gateway-tls-public).
+#
+# Since 2026-12-19 cert-manager's built-in auto-approver is off
+# (disableAutoApproval in 00-foundations/cert-manager/release.yaml), so
+# approver-policy approves every request. Before that the built-in approver
+# approved Let's Encrypt requests and also raced approver-policy on step-ca
+# requests, which the webhook denied ~19 times a day ("does not have
+# permissions to set approved/denied conditions").
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: approve-letsencrypt-requests
+spec:
+  allowed:
+    commonName:
+      value: "*"
+    dnsNames:
+      values:
+        - "goldentooth.net"
+        - "*.goldentooth.net"
+    usages:
+      - "digital signature"
+      - "key encipherment"
+      - "server auth"
+
+  selector:
+    issuerRef:
+      name: letsencrypt
+      kind: ClusterIssuer
+      group: cert-manager.io

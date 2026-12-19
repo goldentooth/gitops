@@ -8,6 +8,6 @@ metadata:
   namespace: flux-system
 spec:
   image: registry.goldentooth.net/goldentooth-mcp
-  interval: 1m
+  interval: 5m
   certSecretRef:
     name: registry-ca

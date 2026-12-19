@@ -16,3 +16,18 @@ metadata:
 spec:
   ipAddressPools:
     - primary
+  # Announce only on the physical NICs. With no list the speakers opened an
+  # NDP responder on every Cilium lxc veth and failed ("bind: cannot assign
+  # requested address") whenever a veth's link-local was not ready yet; the
+  # pool is IPv4-only, so NDP was never needed (2026-12-19).
+  # Names per node: end0 (most Talos Pis), enx<MAC> (Talos Pis with USB NICs:
+  # allyrion, dalt, erenford), eth0 (Ubuntu Pi 5s), enp39s0 (velaryon).
+  # A node whose NIC is missing here simply does not announce; another does.
+  # Collect with `talosctl get addresses` / `ip -br link`.
+  interfaces:
+    - end0
+    - eth0
+    - enp39s0
+    - enxd83add8a7daa
+    - enxd83add8a7e9a
+    - enxd83add8a803c
