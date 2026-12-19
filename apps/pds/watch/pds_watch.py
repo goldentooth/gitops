@@ -6,7 +6,7 @@ endpoints, the relay's public API and ghcr's anonymous tag list: it holds no PDS
 credential and changes nothing on the PDS.
 
 Checks: health and version against upstream's latest image tag; sign-up policy
-(inviteCodeRequired); the account list against accounts.json (a new or missing
+(inviteCodeRequired) and the published contact address; the account list against accounts.json (a new or missing
 account alerts); each account's posts/likes/reposts/follows over the last 24 h
 against thresholds; the relay's host status and per-account status (a change
 alerts, either way); how the relay lists the deleted spam accounts; TLS expiry.
@@ -37,6 +37,7 @@ CONF = os.environ.get("CONF_DIR", "/etc/pds-watch")
 STATE_CM = os.environ.get("STATE_CONFIGMAP", "pds-watch-state")
 NS = os.environ.get("NAMESPACE", "pds")
 DRY = os.environ.get("DRY_RUN") == "1"
+CONTACT = os.environ.get("PDS_CONTACT", "pds@goldentooth.net")  # expected describeServer contact
 UA = {"User-Agent": "goldentooth-pds-watch/1"}
 
 # Per account, per 24 h. Dec 2026 baseline: at most 12 posts/day, 0 likes, 0 reposts,
@@ -281,6 +282,10 @@ def main():
         alert(alerts, "PDSOpenSignup", "critical", "PDS sign-up is open",
               "describeServer says inviteCodeRequired is not true. Open registration let "
               "spammers create 1,036 accounts in 2026. Set PDS_INVITE_REQUIRED=true now.")
+    if s and (s.get("contact") or {}).get("email") != CONTACT:
+        alert(alerts, "PDSContactMissing", "warning", "PDS contact address is not published",
+              f"describeServer contact is {s.get('contact')}, expected {CONTACT}. "
+              "Set PDS_CONTACT_EMAIL_ADDRESS in apps/pds/deployment.yaml.")
     accts = r.get("accounts")
     if accts is not None:
         for did, a in accts.items():
