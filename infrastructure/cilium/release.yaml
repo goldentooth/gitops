@@ -77,7 +77,8 @@ spec:
         serviceMonitor:
           enabled: true
           labels:
-            release: kube-prometheus-stack
+            # Must match Prometheus's serviceMonitorSelector.
+            release: monitoring-kube-prometheus-stack
         dashboards:
           enabled: true
           label: grafana_dashboard
