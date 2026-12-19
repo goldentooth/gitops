@@ -236,6 +236,36 @@ spec:
               }
             }
 
+            // cilium-operator: Cilium 1.16's GAMMA controller logs "Unable
+            // to translate resources" and "Reconciler error" with
+            // error="model source can't be empty" for every Gateway-parented
+            // HTTPRoute on each resync (~3.3k lines an hour, 2026-12-19).
+            // All 13 routes are Accepted and ResolvedRefs=True; no 1.16
+            // patch fixes it (1.16.19 is the last). Remove after the Cilium
+            // minor upgrade.
+            stage.match {
+              selector = "{namespace=\"kube-system\", container=\"cilium-operator\"}"
+
+              stage.drop {
+                expression          = "error=\\\"model source can't be empty\\\""
+                drop_counter_reason = "cilium_1_16_gamma_empty_model_source"
+              }
+            }
+
+            // kube-controller-manager: the CronJob controller's status write
+            // after starting a Job loses an optimistic-concurrency race and
+            // requeues; the next sync succeeds (~180 a day, gateway's */5
+            // jobs, 2026-12-19; every Job still runs). Upstream race, no
+            // flag changes it; other CronJob sync errors still flow.
+            stage.match {
+              selector = "{namespace=\"kube-system\", container=\"kube-controller-manager\"}"
+
+              stage.drop {
+                expression          = "error syncing CronJobController [^ ]+, requeuing: Operation cannot be fulfilled on cronjobs\\.batch .*the object has been modified"
+                drop_counter_reason = "cronjob_status_update_race"
+              }
+            }
+
             stage.static_labels {
               values = {
                 job = "kubernetes-pods",
