@@ -12,3 +12,4 @@ resources:
   - rbac.yaml
   - network-policy.yaml
   - statefulset.yaml
+  - prometheusrule.yaml

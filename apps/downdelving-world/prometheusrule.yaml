@@ -1,0 +1,43 @@
+---
+# The world's own alerts, faster than the stock KubePodCrashLooping (15 m): a crash-looping or
+# not-Ready world-0 is caught in a few minutes. Labelled `office: garden`, which the council's
+# world watch (small-council infra/patrols/worldwatch.py) reads from Prometheus every 3 minutes
+# and turns into a garden line in its queue; Alertmanager also routes them as usual (ntfy).
+# Scaling the StatefulSet to 0 (his off-switch) silences them.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: downdelving-world
+  namespace: downdelving-world
+  labels:
+    # Must match the Prometheus ruleSelector or the rule is silently never loaded.
+    release: monitoring-kube-prometheus-stack
+spec:
+  groups:
+    - name: downdelving-world
+      rules:
+        - alert: DowndelvingWorldNotReady
+          expr: |-
+            (
+              min by (namespace, pod) (kube_pod_status_ready{namespace="downdelving-world", pod="world-0", condition="true"}) == 0
+              or on() absent(kube_pod_status_ready{namespace="downdelving-world", pod="world-0", condition="true"})
+            )
+            unless on() (kube_statefulset_replicas{namespace="downdelving-world", statefulset="world"} == 0)
+          for: 3m
+          labels: { severity: warning, office: garden }
+          annotations:
+            summary: "Downdelving's world-0 is not Ready"
+            description: "world-0 in downdelving-world has not been Ready (or has not existed) for 3 minutes while the StatefulSet wants it. A roll in progress rolls itself back (ops/deploy/roll.sh)."
+        - alert: DowndelvingWorldCrashLooping
+          expr: max_over_time(kube_pod_container_status_waiting_reason{namespace="downdelving-world", pod="world-0", reason="CrashLoopBackOff"}[5m]) >= 1
+          for: 1m
+          labels: { severity: warning, office: garden }
+          annotations:
+            summary: "Downdelving's world-0 is crash-looping"
+            description: "world-0 in downdelving-world is in CrashLoopBackOff. A StatefulSet never replaces a crash-looping pod by itself: after fixing the image, delete world-0 once."
+        - alert: DowndelvingWorldRestarted
+          expr: increase(kube_pod_container_status_restarts_total{namespace="downdelving-world", pod="world-0"}[10m]) > 0
+          labels: { severity: warning, office: garden }
+          annotations:
+            summary: "Downdelving's world-0 restarted"
+            description: "world-0's server container restarted in the last 10 minutes. A restart is an unclean end: the server holds, serving nothing, until `downdelving recover` runs in the container (RFD 0040 C2)."
