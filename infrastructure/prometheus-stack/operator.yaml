@@ -252,6 +252,7 @@ spec:
       grafana.ini:
         database:
           wal: true
+          query_retries: 3   # default 0: a locked query outside a transaction isn't retried
       admin:
         existingSecret: "grafana-admin-credentials"
         userKey: "user"         # Key in secret containing username
