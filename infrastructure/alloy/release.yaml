@@ -138,11 +138,18 @@ spec:
             // template actions before Alloy ever sees them. Cardinality
             // risk is small for this cluster; query with case-insensitive
             // regex if mixed cases (INFO vs info) need merging.
+            //
+            // The level is pulled out with a regex, not stage.logfmt.
+            // stage.logfmt parses the whole line, so one malformed pair
+            // anywhere fails it: Alloy's own "opened log stream" lines end
+            // in a quoted key ("start time"=...), which logfmt rejects, and
+            // that cost ~25k "failed to decode logfmt" errors a day (Dec 2026).
+            // A non-matching regex is silent (debug only).
             stage.match {
               selector = "{namespace=~\".+\"} |~ \"level=\""
 
-              stage.logfmt {
-                mapping = { "level" = "" }
+              stage.regex {
+                expression = "(?:^|\\s)level=\"?(?P<level>[A-Za-z]+)"
               }
 
               stage.labels {
