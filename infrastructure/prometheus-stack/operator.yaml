@@ -164,6 +164,15 @@ spec:
           group_interval: 5m
           repeat_interval: 4h
           routes:
+            # Plumbing, not news (2026-12-19). Watchdog always fires and sent a
+            # webhook to cluster-alerts every 4h; InfoInhibitor exists only to
+            # inhibit. Liveness of this whole chain is checked from outside the
+            # cluster instead: lefford asks Prometheus for a firing Watchdog
+            # every 5 minutes and pushes to the phone if it goes missing
+            # (inner-circle infra/lefford/gt-deadman.sh).
+            - receiver: 'null'
+              matchers:
+                - alertname =~ "Watchdog|InfoInhibitor"
             # Critical alerts also go by email: SNS topic goldentooth-external-monitoring,
             # whose confirmed email subscription is alerts@goldentooth.net (the same path
             # as the external PDS check). ntfy alone reached nobody (0 subscribers).
@@ -183,6 +192,7 @@ spec:
               matchers:
                 - severity =~ "critical|warning"
         receivers:
+          - name: 'null'
           - name: 'email-critical'
             sns_configs:
               - topic_arn: 'arn:aws:sns:us-east-1:665449637458:goldentooth-external-monitoring'
