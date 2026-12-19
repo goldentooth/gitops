@@ -7,7 +7,12 @@ metadata:
 spec:
   interval: 10m
   retryInterval: 2m
-  timeout: 5m
+  # wait: true holds the Kustomization until every HelmRelease is Ready. Alloy
+  # is a DaemonSet on 17 nodes since 2026-12-19 and its rolling update runs
+  # past 5m, which failed this Kustomization twice that day while alloy was
+  # still progressing normally. Its HelmRelease allows 20m; 15m here covers
+  # the rollout without hiding a real stall for long.
+  timeout: 15m
   sourceRef:
     kind: GitRepository
     name: flux-system
