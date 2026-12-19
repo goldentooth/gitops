@@ -10,3 +10,51 @@ spec:
   sourceRef:
     kind: GitRepository
     name: local-path-provisioner
+  patches:
+    # Step 1 of 2 (2026-12-19): mark the objects the three local-path
+    # Kustomizations all build (the upstream StorageClass/local-path,
+    # ClusterRole/local-path-provisioner-role, ClusterRoleBinding/
+    # local-path-provisioner-bind, and the Namespace) as never-prune, so the
+    # next step can take them out of the usb and nvme builds without Flux
+    # deleting them. All three re-applied them every 10 minutes, flipping
+    # the binding's subject namespace and ownership labels (~25k
+    # "configured" events each since June).
+    - patch: |-
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: any
+          annotations:
+            kustomize.toolkit.fluxcd.io/prune: disabled
+      target:
+        kind: Namespace
+    - patch: |-
+        apiVersion: storage.k8s.io/v1
+        kind: StorageClass
+        metadata:
+          name: local-path
+          annotations:
+            kustomize.toolkit.fluxcd.io/prune: disabled
+      target:
+        kind: StorageClass
+        name: local-path
+    - patch: |-
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        metadata:
+          name: local-path-provisioner-role
+          annotations:
+            kustomize.toolkit.fluxcd.io/prune: disabled
+      target:
+        kind: ClusterRole
+        name: local-path-provisioner-role
+    - patch: |-
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        metadata:
+          name: local-path-provisioner-bind
+          annotations:
+            kustomize.toolkit.fluxcd.io/prune: disabled
+      target:
+        kind: ClusterRoleBinding
+        name: local-path-provisioner-bind
