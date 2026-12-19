@@ -174,19 +174,16 @@ spec:
             // (clean-logs rule, 2026-12-19). Each is a logging defect, not
             // a fault; everything else from these containers still flows.
             //
-            // Kubernetes v1.34.0 apiserver (Talos control planes): ~15k
-            // lines a day, etcd healthy throughout. "Error getting keys
-            // ... empty key" (storage stats) and the grpc dial to
+            // kube-apiserver (Talos control planes): the grpc dial to
             // 127.0.0.1:2379 canceled ("operation was canceled" or
-            // "authentication handshake failed: context canceled") every 30s. Remove
-            // these drops after the control plane moves past v1.34.0.
+            // "authentication handshake failed: context canceled") every
+            // 30s, etcd healthy throughout. Seen on v1.34.0 and still on
+            // v1.34.13 (2026-12-19); check again at the next minor. (The
+            // v1.34.0 "Error getting keys ... empty key" lines stopped at
+            // v1.34.13, so their drop is gone.)
             stage.match {
               selector = "{container=\"kube-apiserver\"}"
 
-              stage.drop {
-                expression          = "Error getting keys\\\" err=\\\"empty key"
-                drop_counter_reason = "k8s_1_34_0_empty_key"
-              }
               stage.drop {
                 expression          = "createTransport failed to connect to \\{Addr: \\\"127\\.0\\.0\\.1:2379\\\".*(operation was canceled|context canceled)"
                 drop_counter_reason = "k8s_1_34_0_etcd_dial_canceled"
