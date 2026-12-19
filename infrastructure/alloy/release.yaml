@@ -2,7 +2,16 @@
 # HelmRelease for Grafana Alloy
 # OpenTelemetry collector and log aggregation agent
 #
-# Pipeline: Kubernetes API logs -> Loki.
+# Pipeline: each node's pod log files (/var/log/pods) -> Loki.
+#
+# Until 2026-12-19 this was a 2-replica Deployment streaming logs through the
+# Kubernetes API (loki.source.kubernetes). Its read positions lived in the
+# pod's ephemeral dir, so every restart re-read every container's whole log:
+# the 13:44Z rollout that day pushed 4.37M lines Loki rejected (75% of all it
+# received), and the replay loaded the apiserver and etcd. Its clustering
+# block was also missing, so both replicas tailed everything. Now a DaemonSet
+# tails its own node's files and keeps positions on the host, so a restart
+# resumes where it stopped and nothing passes through the apiserver.
 #
 # There was an OTLP trace pipeline to Tempo until 2026-12-01. Tempo was removed
 # because nothing ever sent it a span; the receiver, batcher, exporter and the
@@ -31,72 +40,52 @@ spec:
       retries: 3
   upgrade:
     # DaemonSet on Raspberry Pis needs more time to roll out
-    timeout: 15m
+    timeout: 20m
     remediation:
       retries: 3
 
   values:
-    # ==================================================================
-    # ALLOY CONFIGURATION
-    # River config defining the log collection pipeline
-    # Uses Kubernetes API to fetch logs (no hostPath needed!)
-    # ==================================================================
     alloy:
       configMap:
+        # This string goes through Helm tpl: never put template braces in it.
         content: |
-          // ============================================================
-          // ALLOY TELEMETRY PIPELINES
-          // One pipeline: Kubernetes logs -> Loki
-          // ============================================================
-
-
-          // ============================================================
-          // PIPELINE 1: KUBERNETES LOG COLLECTION
-          // Uses Kubernetes API to stream pod logs (no hostPath mount needed)
-          // This approach works with any PodSecurity policy
-          // ============================================================
-
-          // Discover all pods in the cluster
+          // Pods on this node only (NODE_NAME comes from the downward API).
           discovery.kubernetes "pods" {
             role = "pod"
+            selectors {
+              role  = "pod"
+              field = "spec.nodeName=" + sys.env("NODE_NAME")
+            }
           }
 
-          // Relabel to extract useful labels for Loki
           discovery.relabel "pods" {
             targets = discovery.kubernetes.pods.targets
 
-            // Keep only running pods
+            // Pending pods have no logs yet. Finished (Succeeded/Failed)
+            // pods are kept: their files are still on disk, and a failed
+            // job's last lines are the ones that matter.
             rule {
               source_labels = ["__meta_kubernetes_pod_phase"]
-              regex         = "Pending|Succeeded|Failed|Unknown"
+              regex         = "Pending|Unknown"
               action        = "drop"
             }
 
-            // Set the namespace label
             rule {
               source_labels = ["__meta_kubernetes_namespace"]
               target_label  = "namespace"
             }
-
-            // Set the pod label
             rule {
               source_labels = ["__meta_kubernetes_pod_name"]
               target_label  = "pod"
             }
-
-            // Set the container label
             rule {
               source_labels = ["__meta_kubernetes_pod_container_name"]
               target_label  = "container"
             }
-
-            // Set the node label
             rule {
               source_labels = ["__meta_kubernetes_pod_node_name"]
               target_label  = "node"
             }
-
-            // Set app label from common label patterns
             rule {
               source_labels = ["__meta_kubernetes_pod_label_app"]
               target_label  = "app"
@@ -105,46 +94,56 @@ spec:
               source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
               target_label  = "app"
             }
+
+            // The kubelet writes /var/log/pods/<ns>_<pod>_<uid>/<container>/N.log.
+            rule {
+              source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+              separator     = "/"
+              replacement   = "/var/log/pods/*$1/*.log"
+              target_label  = "__path__"
+            }
+            // Static pods (kube-apiserver, etcd's neighbours on Talos) are
+            // logged under their config hash, not the mirror pod's uid.
+            rule {
+              source_labels = ["__meta_kubernetes_pod_annotationpresent_kubernetes_io_config_hash", "__meta_kubernetes_pod_annotation_kubernetes_io_config_hash", "__meta_kubernetes_pod_container_name"]
+              separator     = "/"
+              regex         = "true/(.*)"
+              replacement   = "/var/log/pods/*$1/*.log"
+              target_label  = "__path__"
+            }
           }
 
-          // Collect logs via Kubernetes API
-          // This streams logs directly from the API server, no file access needed
-          loki.source.kubernetes "pods" {
-            targets    = discovery.relabel.pods.output
+          local.file_match "pods" {
+            path_targets = discovery.relabel.pods.output
+          }
+
+          // Positions live in storagePath, a hostPath, so restarts resume.
+          loki.source.file "pods" {
+            targets    = local.file_match.pods.targets
             forward_to = [loki.process.pods.receiver]
           }
 
-          // Process logs before sending to Loki
           loki.process "pods" {
             forward_to = [loki.write.default.receiver]
 
-            // Extract `level` from logfmt-formatted log lines (Prometheus
-            // stack, controllers, most Go services) and promote it
-            // to a stream label.
-            //
-            // The match selector gates logfmt parsing to lines that
-            // contain a literal `level=` token. Without this gate,
-            // stage.logfmt runs on every line in the cluster — JSON logs
-            // (Loki, k8s-sidecar), plain-text output, and stack traces
-            // all trip the parser, which emits an error-level log per
-            // failure. Those errors then loop back through this same
-            // pipeline and dominate the loki-errors probe's findings.
-            // The `level=` filter catches the logfmt apps and excludes
-            // JSON's `"level":"value"` syntax cleanly.
-            //
-            // No template-based normalization (lowercase / whitelist) is
-            // applied because the alloy chart pipes this whole config
-            // string through Helm tpl, which would consume any embedded
-            // template actions before Alloy ever sees them. Cardinality
-            // risk is small for this cluster; query with case-insensitive
-            // regex if mixed cases (INFO vs info) need merging.
-            //
-            // The level is pulled out with a regex, not stage.logfmt.
-            // stage.logfmt parses the whole line, so one malformed pair
-            // anywhere fails it: Alloy's own "opened log stream" lines end
-            // in a quoted key ("start time"=...), which logfmt rejects, and
-            // that cost ~25k "failed to decode logfmt" errors a day (Dec 2026).
-            // A non-matching regex is silent (debug only).
+            // Container runtime format: timestamp, stream, partial flag.
+            stage.cri { }
+
+            // Lines more than an hour old are a replay (a fresh host with
+            // no positions file, or a long outage). Loki rejects them as
+            // "too far behind" and Alloy then logs an HTTP 400 per batch;
+            // drop them here, counted, instead.
+            stage.drop {
+              older_than          = "1h"
+              drop_counter_reason = "older_than_1h"
+            }
+
+            // Extract `level` from logfmt-style lines and make it a label.
+            // Gated on a literal `level=` so JSON and plain lines skip it.
+            // A regex, not stage.logfmt: one malformed pair anywhere fails
+            // stage.logfmt, which cost ~25k "failed to decode logfmt"
+            // errors a day (Dec 2026). A non-matching regex is silent.
+            // No template-based normalization: see the tpl note above.
             stage.match {
               selector = "{namespace=~\".+\"} |~ \"level=\""
 
@@ -157,15 +156,62 @@ spec:
               }
             }
 
-            // Add static job label
+            // Known noise, silenced at the source with the reason recorded
+            // (clean-logs rule, 2026-12-19). Each is a logging defect, not
+            // a fault; everything else from these containers still flows.
+            //
+            // Kubernetes v1.34.0 apiserver (Talos control planes): ~15k
+            // lines a day, etcd healthy throughout. "Error getting keys
+            // ... empty key" (storage stats) and the grpc dial to
+            // 127.0.0.1:2379 canceled ("operation was canceled" or
+            // "authentication handshake failed: context canceled") every 30s. Remove
+            // these drops after the control plane moves past v1.34.0.
+            stage.match {
+              selector = "{container=\"kube-apiserver\"}"
+
+              stage.drop {
+                expression          = "Error getting keys\\\" err=\\\"empty key"
+                drop_counter_reason = "k8s_1_34_0_empty_key"
+              }
+              stage.drop {
+                expression          = "createTransport failed to connect to \\{Addr: \\\"127\\.0\\.0\\.1:2379\\\".*(operation was canceled|context canceled)"
+                drop_counter_reason = "k8s_1_34_0_etcd_dial_canceled"
+              }
+            }
+
+            // kube-prometheus-stack 60.5 (operator 0.74) and Prometheus
+            // still use v1 Endpoints, ~3.3k warnings a day. The real fix is
+            // the stack upgrade plus serviceDiscoveryRole: EndpointSlice;
+            // drop these when that lands.
+            stage.drop {
+              expression          = "v1 Endpoints is deprecated in v1\\.33\\+|spec\\.SessionAffinity is ignored for headless services"
+              drop_counter_reason = "endpoints_deprecated_warning"
+            }
+
+            // cert-manager: an info-level conflict retry, normal with the
+            // 2h canary and 24h step-ca certificates (~100 a day).
+            stage.match {
+              selector = "{namespace=\"cert-manager\"}"
+
+              stage.drop {
+                expression          = "re-queuing item due to optimistic locking on resource"
+                drop_counter_reason = "cert_manager_optimistic_lock_retry"
+              }
+            }
+
             stage.static_labels {
               values = {
                 job = "kubernetes-pods",
               }
             }
+
+            // filename is one stream per log file; namespace/pod/container
+            // already say where a line came from.
+            stage.label_drop {
+              values = ["filename"]
+            }
           }
 
-          // Ship logs to Loki
           // Service name is "monitoring-loki" (helm release name prefix)
           loki.write "default" {
             endpoint {
@@ -173,51 +219,51 @@ spec:
             }
           }
 
-      # No volume mounts needed - we use the Kubernetes API!
+      # Positions and component state, on the host so they survive restarts.
+      storagePath: /var/lib/alloy/data
+
+      extraEnv:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+
       mounts:
-        varlog: false
+        # /var/log (read-only): the kubelet's pod log files.
+        varlog: true
+        extra:
+          - name: alloy-data
+            mountPath: /var/lib/alloy/data
 
-      # Clustering ensures logs aren't duplicated across replicas
+      # One collector per node: nothing to share, so no clustering.
       clustering:
-        enabled: true
+        enabled: false
 
-    # ==================================================================
-    # DEPLOYMENT CONFIGURATION
-    # Using Deployment instead of DaemonSet since we're reading from API
-    # ==================================================================
     controller:
-      type: deployment
-      replicas: 2
-      # Spread the 2 replicas across distinct nodes so a single node loss can't take
-      # both (resilience Tier 2). Safe: 2 replicas, 17 nodes.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - labelSelector:
-                matchLabels:
-                  app.kubernetes.io/name: alloy
-              topologyKey: kubernetes.io/hostname
+      type: daemonset
+      # Control planes (kube-apiserver logs) and velaryon (gpu taint) too.
+      tolerations:
+        - operator: Exists
+      volumes:
+        extra:
+          - name: alloy-data
+            hostPath:
+              path: /var/lib/alloy/data
+              type: DirectoryOrCreate
 
-    # ==================================================================
-    # METRICS SCRAPING
     # The kube-prometheus-stack Prometheus selects ServiceMonitors by the
-    # `release=monitoring-kube-prometheus-stack` label, so we tag the
-    # generated SM with it to get picked up automatically.
-    # ==================================================================
+    # `release=monitoring-kube-prometheus-stack` label.
     serviceMonitor:
       enabled: true
       additionalLabels:
         release: monitoring-kube-prometheus-stack
 
-    # ==================================================================
-    # RESOURCE LIMITS
-    # Keep it light for Raspberry Pi (bumped slightly for OTel processing)
-    # ==================================================================
+    # Per node, tailing ~15 pods' files. The Deployment pair used ~100m and
+    # ~190Mi each streaming the whole cluster.
     resources:
       limits:
         cpu: 300m
-        memory: 384Mi
+        memory: 256Mi
       requests:
-        cpu: 100m
-        memory: 192Mi
-
+        cpu: 30m
+        memory: 64Mi
