@@ -266,13 +266,28 @@ spec:
 
       # At 80% of a 256Mi limit on 2026-12-19; raised so dashboard load
       # does not OOM it.
+      # CPU limit 200m -> 1000m (2026-12-19): Grafana is ephemeral, so every
+      # start runs ~700 SQLite migrations from scratch (50 s at 200m on 11.6),
+      # holding the write lock while other startup services and logins hit
+      # "database is locked"; CPUThrottlingHigh fired during it.
       resources:
         limits:
-          cpu: 200m
+          cpu: 1000m
           memory: 448Mi
         requests:
           cpu: 100m
           memory: 192Mi
+
+      # The Pi 5s: NVMe under the emptyDir instead of an SD card, for the
+      # same startup writes.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [manderly, norcross, oakheart, payne]
 
       service:
         type: ClusterIP
