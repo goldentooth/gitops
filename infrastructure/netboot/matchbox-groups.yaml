@@ -35,14 +35,18 @@ data:
   lipps.json: |
     {"id":"lipps","name":"lipps","profile":"talos-lipps","selector":{"mac":"dc:a6:32:8c:98:75"}}
   # --- Worker nodes (Pi 5) ---
-  manderly.json: |
-    {"id":"manderly","name":"manderly","profile":"talos-manderly","selector":{"mac":"2c:cf:67:ed:02:1a"}}
-  norcross.json: |
-    {"id":"norcross","name":"norcross","profile":"talos-norcross","selector":{"mac":"88:a2:9e:1b:f0:26"}}
-  # oakheart has no group while it holds the Downdelving world
-  # (apps/downdelving-world): if its SD card fails and it falls back to a
-  # network boot, matchbox serves it nothing, rather than a Talos install
-  # over the disks that hold the world's data and ledger. Put the line back
-  # (profile talos-oakheart, MAC 2c:cf:67:ec:ff:48) when the world moves.
-  payne.json: |
-    {"id":"payne","name":"payne","profile":"talos-payne","selector":{"mac":"2c:cf:67:ed:2f:d7"}}
+  # No Pi 5 has a group, so a Pi 5 that falls back to a network boot is
+  # served no machine config and waits in Talos maintenance mode instead of
+  # installing Talos over its disks:
+  # - manderly, norcross, payne run Ubuntu (they host this netboot stack and
+  #   hold local-path data, the PDS volume on norcross among it). Profiles
+  #   talos-manderly, talos-norcross, talos-payne; MACs 2c:cf:67:ed:02:1a,
+  #   88:a2:9e:1b:f0:26, 2c:cf:67:ed:2f:d7.
+  # - oakheart holds the Downdelving world (apps/downdelving-world): its
+  #   disks hold the world's data and ledger. Profile talos-oakheart, MAC
+  #   2c:cf:67:ec:ff:48.
+  # To put one back, add a line in the form
+  #   <host>.json: |
+  #     {"id":"<host>","name":"<host>","profile":"talos-<host>","selector":{"mac":"<mac>"}}
+  # and make sure talos-machine-configs has a <host>.yaml key (it has none for
+  # the Pi 5s today).

@@ -25,7 +25,16 @@ data:
     # Bump these when upgrading Talos or firmware.
     TALOS_VERSION="v1.12.5"
 
-    # Pi 4B schematic (rpi_generic overlay + iscsi-tools + util-linux-tools).
+    # Pi 4B netboot schematic: NO overlay, iscsi-tools + util-linux-tools.
+    # This is deliberate. Netbooted Pi 4s run EDK2 UEFI (RPI_EFI.fd, below)
+    # in place of the rpi_generic overlay's U-Boot and firmware, and the
+    # Pi 4 workers' installed schematic is this same 613e... (checked Dec 19:
+    # dalt reports it, and its EFI variables are EDK2's: RamLimitTo3GB,
+    # SystemTableMode). The kernel and initramfs below come from it too, for
+    # Pi 4 and Pi 5 alike, so the extensions must stay.
+    # Not for SD cards that boot on their own (the control planes boot from
+    # SD by U-Boot): flash those with ee21ef4a5ef808a9b7484cc0dda0f25075021691c8c09a276591eedb638ea1f9
+    # (rpi_generic overlay, no extensions), as for allyrion's new card on Dec 19.
     TALOS_SCHEMATIC_PI4="613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245"
     # Pi 5 schematic (rpi_5 overlay + iscsi-tools + util-linux-tools + gvisor).
     TALOS_SCHEMATIC_PI5="83695c67f221d4965e845b27fc1393f84e33101a2d30706d28fd21a28805650a"
@@ -72,9 +81,10 @@ data:
     }
 
     # --- Download Pi 4 boot assets (firmware + UEFI) ---------------------
-    # We need the VideoCore firmware (start4.elf, fixup4.dat), DTBs, and
-    # overlays from the Talos factory image. We do NOT use U-Boot or
-    # kernel8.img from the image — EDK2 UEFI replaces U-Boot.
+    # The no-overlay factory image's boot partition holds no Raspberry Pi
+    # firmware; the VideoCore firmware (start4.elf, fixup4.dat), the bcm2711
+    # DTB and the overlays config.txt names come from the EDK2 release
+    # below. No U-Boot or kernel8.img is used: EDK2 UEFI replaces U-Boot.
     PI4_STAMP="${SHARED}/.version"
     PI4_WANT="${TALOS_VERSION}+uefi${UEFI_VERSION}"
     if [ -f "${PI4_STAMP}" ] && [ "$(cat "${PI4_STAMP}")" = "${PI4_WANT}" ]; then
