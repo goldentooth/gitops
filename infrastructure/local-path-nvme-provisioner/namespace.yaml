@@ -5,6 +5,9 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: local-path-nvme-provisioner
+  annotations:
+    # Owned by this file and by the provisioner Kustomization; never prune.
+    kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
     # PodSecurity: privileged required for helper pods that mount hostPath
     # Helper pods need to create directories on the host filesystem

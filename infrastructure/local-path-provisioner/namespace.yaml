@@ -5,6 +5,9 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: local-path-storage
+  annotations:
+    # Owned by this file and by the provisioner Kustomization; never prune.
+    kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
     # PodSecurity: Allow privileged pods
     # local-path-provisioner helper pods need hostPath to create directories on nodes
