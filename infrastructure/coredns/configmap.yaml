@@ -9,7 +9,7 @@
 #
 #   1. Split horizon for the PDS. pds.goldentooth.net and *.pds.goldentooth.net are
 #      the only routed names whose public record is the house's WAN address, so pods
-#      talking to the PDS (Theatre, newcombot) went out to the router and back in.
+#      talking to the PDS (Theatre) went out to the router and back in.
 #      The `template` blocks answer those names with the gateway's LAN address
 #      instead. The AAAA block returns an empty NOERROR so clients do not wait on a
 #      forwarded AAAA lookup. Other record types (TXT etc.) still go upstream.

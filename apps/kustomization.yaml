@@ -11,7 +11,6 @@ resources:
   - mcp
   - theatre
   - pds
-  - newcombot
   - weirwood
   - github-app-token
   - downdelving-world
