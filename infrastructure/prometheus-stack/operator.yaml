@@ -43,9 +43,12 @@ spec:
     # The controller that manages Prometheus/Alertmanager instances
     # ==================================================================
     prometheusOperator:
+      # CPU limit 200m -> 500m (2026-12-19): reconciles come in bursts; it
+      # averaged ~30m at peak but was throttled in 38% of CFS periods
+      # (CPUThrottlingHigh pending). The request stays as it was.
       resources:
         limits:
-          cpu: 200m
+          cpu: 500m
           memory: 256Mi
         requests:
           cpu: 100m
