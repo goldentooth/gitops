@@ -246,6 +246,12 @@ spec:
       # migrate. Drop this pin when the chart's own default is newer.
       image:
         tag: "11.6.16"
+      # 11.6's startup migrations and plugin services write SQLite at once;
+      # without WAL four of them logged "database is locked" at error level
+      # on the first 11.6 start (2026-12-19).
+      grafana.ini:
+        database:
+          wal: true
       admin:
         existingSecret: "grafana-admin-credentials"
         userKey: "user"         # Key in secret containing username
