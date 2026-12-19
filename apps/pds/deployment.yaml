@@ -22,12 +22,19 @@ spec:
         node.kubernetes.io/disk-type: nvme
       containers:
         - name: pds
-          image: ghcr.io/bluesky-social/pds:0.4
+          # Pinned by version and digest; updated by hand on the monthly PDS maintenance
+          # (small-council plans/pds-maintenance.md). The floating :0.4 tag with
+          # IfNotPresent kept April's 0.4.208 running until Dec 19.
+          image: ghcr.io/bluesky-social/pds:0.4.7001@sha256:3d8625e1294ccd4642fdc9a1e23eb6f502847e582f9599262761beaac57dbdfa
           ports:
             - name: http
               containerPort: 2583
               protocol: TCP
           env:
+            # Explicit, because the Service named "pds" injects PDS_PORT=tcp://... into the
+            # pod, which the PDS can't parse (it fell back to 2583 by luck).
+            - name: PDS_PORT
+              value: "2583"
             - name: PDS_HOSTNAME
               value: "pds.goldentooth.net"
             - name: PDS_DATA_DIRECTORY
@@ -53,6 +60,9 @@ spec:
             # Theatre's provisioning (theatre/src/provisioning.rs) sends no invite code yet,
             # so new characters cannot be created until it does.
             - name: PDS_INVITE_REQUIRED
+              value: "true"
+            # Upstream's sample.env default; in-memory limits (one replica).
+            - name: PDS_RATE_LIMITS_ENABLED
               value: "true"
             - name: PDS_JWT_SECRET
               valueFrom:
