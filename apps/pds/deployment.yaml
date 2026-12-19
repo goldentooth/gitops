@@ -51,6 +51,10 @@ spec:
               value: "https://mod.bsky.app"
             - name: PDS_REPORT_SERVICE_DID
               value: "did:plc:ar7c4by46qjdydhdevvrndac"
+            # Public contact in describeServer, for relays and abuse reports. A Fastmail alias
+            # (small-council infra/mail/README.md) filed to Goldentooth/PDS, kept unread.
+            - name: PDS_CONTACT_EMAIL_ADDRESS
+              value: "pds@goldentooth.net"
             - name: PDS_CRAWLERS
               value: "https://bsky.network"
             # Sign-up needs an invite code. With open registration, spammers created 1,036
