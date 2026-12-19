@@ -31,7 +31,7 @@ data:
 
     echo "Starting PDS backup at $(date -u)"
 
-    # SQLite snapshots already created by init container in /tmp/backup/
+    # SQLite snapshots (db/ and actors/) already created by the init container in /tmp/backup/
 
     # Substitute secrets into rclone config
     # Use | as the sed delimiter — AWS secret keys are base64 and can contain '/',
@@ -44,12 +44,14 @@ data:
 
     # Sync to SeaweedFS
     echo "Syncing to SeaweedFS S3..."
-    rclone sync /tmp/backup/ seaweedfs:pds-backup/db/ --config /tmp/rclone.conf
+    rclone sync /tmp/backup/db/ seaweedfs:pds-backup/db/ --config /tmp/rclone.conf
+    rclone sync /tmp/backup/actors/ seaweedfs:pds-backup/actors/ --config /tmp/rclone.conf
     rclone sync /pds/blocks/ seaweedfs:pds-backup/blocks/ --config /tmp/rclone.conf
 
     # Sync to AWS S3
     echo "Syncing to AWS S3..."
-    rclone sync /tmp/backup/ aws:goldentooth-pds-backup/db/ --config /tmp/rclone.conf
+    rclone sync /tmp/backup/db/ aws:goldentooth-pds-backup/db/ --config /tmp/rclone.conf
+    rclone sync /tmp/backup/actors/ aws:goldentooth-pds-backup/actors/ --config /tmp/rclone.conf
     rclone sync /pds/blocks/ aws:goldentooth-pds-backup/blocks/ --config /tmp/rclone.conf
 
     # Cleanup
