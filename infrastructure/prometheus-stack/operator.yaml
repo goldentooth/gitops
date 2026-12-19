@@ -239,6 +239,13 @@ spec:
     # Visualization and dashboard interface
     # ==================================================================
     grafana:
+      # Grafana 11.0-11.4 ship two plugin.json files with id "xychart" (the
+      # panel and its v2 preview), so every start logged "Could not register
+      # plugin ... xychart is already registered" at error level. 11.6 has
+      # one. Grafana here is ephemeral (no PVC), so there is no database to
+      # migrate. Drop this pin when the chart's own default is newer.
+      image:
+        tag: "11.6.16"
       admin:
         existingSecret: "grafana-admin-credentials"
         userKey: "user"         # Key in secret containing username
