@@ -29,6 +29,11 @@ spec:
     crds:
       enabled: true
 
+    # approver-policy (CertificateRequestPolicies in 01-issuers) makes every
+    # approval decision. The built-in approver raced it on step-ca requests
+    # and was denied by the webhook ~19 times a day (Dec 2026).
+    disableAutoApproval: true
+
     # Global configuration
     global:
       leaderElection:

@@ -80,6 +80,8 @@ spec:
                 requests:
                   cpu: 10m
                   memory: 32Mi
+                # cpu was 100m: 92-99% of periods throttled and ~113s a run,
+                # since aws-cli starts Python four times (2026-12-19).
                 limits:
-                  cpu: 100m
+                  cpu: 500m
                   memory: 128Mi

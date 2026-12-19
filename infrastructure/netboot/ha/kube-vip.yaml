@@ -86,9 +86,12 @@ spec:
             - { name: svc_enable, value: "false" }
             - { name: vip_leaderelection, value: "true" }   # k8s Lease — no VRRP/proto-112
             - { name: vip_leasename, value: "netboot-vip" }
-            - { name: vip_leaseduration, value: "5" }
-            - { name: vip_renewdeadline, value: "3" }
-            - { name: vip_retryperiod, value: "1" }
+            # Was 5/3/1: a lease write every second (~86k/day to etcd, which sits on
+            # SD cards) and a restart whenever the apiserver stalled 3s, moving
+            # the netboot VIP. 15/10/2 is client-go's usual ratio (2026-12-19).
+            - { name: vip_leaseduration, value: "15" }
+            - { name: vip_renewdeadline, value: "10" }
+            - { name: vip_retryperiod, value: "2" }
           resources:
             requests:
               cpu: 20m
