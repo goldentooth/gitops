@@ -1,0 +1,63 @@
+---
+# Headscale (the tailnet's coordination server) runs on lefford, off the cluster:
+# small-council infra/headscale/README.md. The public gateway passes TLS for
+# headscale.hellholt.net through unopened (listener `headscale` in
+# gateway-public.yaml) to Traefik on lefford, 192.168.1.182:8443, an entrypoint
+# that serves only Headscale. Passthrough, not an HTTPRoute: Tailscale clients
+# upgrade with `Upgrade: tailscale-control-protocol`, which Cilium's Envoy
+# (websocket upgrades only) would refuse.
+#
+# Nothing runs in this namespace; it only scopes the route the listener admits.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: headscale
+---
+# No selector: the backend is a LAN host, given by the EndpointSlice below.
+apiVersion: v1
+kind: Service
+metadata:
+  name: lefford-headscale
+  namespace: headscale
+spec:
+  type: ClusterIP
+  ports:
+    - name: tls
+      port: 443
+      targetPort: 8443
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: lefford-headscale
+  namespace: headscale
+  labels:
+    kubernetes.io/service-name: lefford-headscale
+    endpointslice.kubernetes.io/managed-by: gitops.goldentooth.net
+addressType: IPv4
+ports:
+  - name: tls
+    port: 8443
+    protocol: TCP
+endpoints:
+  - addresses: ["192.168.1.182"]   # lefford
+    conditions:
+      ready: true
+---
+apiVersion: gateway.networking.k8s.io/v1alpha2
+kind: TLSRoute
+metadata:
+  name: headscale
+  namespace: headscale
+spec:
+  parentRefs:
+    - name: goldentooth-public
+      namespace: gateway
+      sectionName: headscale
+  hostnames:
+    - headscale.hellholt.net
+  rules:
+    - backendRefs:
+        - name: lefford-headscale
+          port: 443
