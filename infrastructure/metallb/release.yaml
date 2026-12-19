@@ -24,6 +24,37 @@ spec:
     crds: CreateReplace
     remediation:
       retries: 3
+  # The chart's exclude list has no Cilium interfaces, so the speakers opened
+  # an ARP/NDP responder on every pod's lxc veth and failed ("bind: cannot
+  # assign requested address") whenever a veth's link-local was not ready
+  # yet: 34 failures in 6h, plus a create/delete pair per pod (2026-12-19).
+  # This is the chart's list (0.14.5) with ^lxc and ^cilium_ added.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: ConfigMap
+              name: metallb-excludel2
+            patch: |
+              - op: replace
+                path: /data/excludel2.yaml
+                value: |
+                  announcedInterfacesToExclude:
+                  - ^docker.*
+                  - ^cbr.*
+                  - ^dummy.*
+                  - ^virbr.*
+                  - ^lxcbr.*
+                  - ^veth.*
+                  - ^lo$
+                  - ^cali.*
+                  - ^tunl.*
+                  - ^flannel.*
+                  - ^kube-ipvs.*
+                  - ^cni.*
+                  - ^nodelocaldns.*
+                  - ^lxc.*
+                  - ^cilium_.*
   values:
     # Enable Prometheus metrics (ServiceMonitor disabled - requires Prometheus Operator)
     prometheus:
