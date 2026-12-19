@@ -13,6 +13,11 @@ spec:
   issuerRef:
     name: letsencrypt
     kind: ClusterIssuer
+    # Explicit group: step-issuer 0.9.11 treats an empty group as its own and
+    # reconciles this request against a StepIssuer "letsencrypt" that doesn't
+    # exist (60 "not found" errors per issuance, 2026-12-19). cert-manager
+    # reads an empty group as cert-manager.io, so this names the same issuer.
+    group: cert-manager.io
   dnsNames:
     - "*.goldentooth.net"
     - goldentooth.net
