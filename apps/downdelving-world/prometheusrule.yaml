@@ -36,8 +36,13 @@ spec:
             summary: "Downdelving's world-0 is crash-looping"
             description: "world-0 in downdelving-world is in CrashLoopBackOff. A StatefulSet never replaces a crash-looping pod by itself: after fixing the image, delete world-0 once."
         - alert: DowndelvingWorldRestarted
-          expr: increase(kube_pod_container_status_restarts_total{namespace="downdelving-world", pod="world-0"}[10m]) > 0
+          # A clean stop (`downdelving stop`, which the nightly play loop runs to load new passes)
+          # exits 0 and is not an alert; any other exit is.
+          expr: |-
+            increase(kube_pod_container_status_restarts_total{namespace="downdelving-world", pod="world-0"}[10m]) > 0
+            unless on(namespace, pod, container)
+              (kube_pod_container_status_last_terminated_exitcode{namespace="downdelving-world", pod="world-0"} == 0)
           labels: { severity: warning, office: garden }
           annotations:
-            summary: "Downdelving's world-0 restarted"
-            description: "world-0's server container restarted in the last 10 minutes. A restart is an unclean end: the server holds, serving nothing, until `downdelving recover` runs in the container (RFD 0040 C2)."
+            summary: "Downdelving's world-0 restarted after a failure"
+            description: "world-0's server container restarted in the last 10 minutes after a non-zero exit. If that was an unclean end, the server holds, serving nothing, until `downdelving recover` runs in the container (RFD 0040 C2)."
