@@ -10,3 +10,4 @@ resources:
   - backup-configmap.yaml
   - backup-secret.yaml
   - backup-cronjob.yaml
+  - watch

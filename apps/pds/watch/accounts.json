@@ -1,0 +1,9 @@
+{
+  "did:plc:mhzutd4uu7d357hdmoaohdum": {"handle": "nebhos.pds.goldentooth.net", "project": "theatre: character (replies only to allowlisted people; ops alerts)"},
+  "did:plc:f6ihkyeeejws2tffxkxkwg7k": {"handle": "akmon.pds.goldentooth.net", "project": "theatre: character (replies only to allowlisted people; loki-criticals alerts)"},
+  "did:plc:i577le2ixc3dj4w5vkrywbns": {"handle": "geus.pds.goldentooth.net", "project": "theatre: character (replies only to allowlisted people)"},
+  "did:plc:awagh55yeewqmkxvebmhe6bh": {"handle": "dhegh.pds.goldentooth.net", "project": "theatre: character and ops account (loki-errors alerts to the operator)"},
+  "did:plc:etcl2un5ce6t6fyqyfeszyem": {"handle": "leuk.pds.goldentooth.net", "project": "theatre: character"},
+  "did:plc:tfijybqkxho244rgr6tqwqqs": {"handle": "kel.pds.goldentooth.net", "project": "theatre: character (opens the in-house word threads)"},
+  "did:plc:l657ir3vx5fmze2ixxwkjbjm": {"handle": "newcombot.pds.goldentooth.net", "project": "newcombot (retired Dec 19, 2026; deactivated)", "retired": true}
+}
