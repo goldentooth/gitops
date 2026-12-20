@@ -197,3 +197,24 @@ spec:
           annotations:
             summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} is overdue for renewal"
             description: "Renewal was due {{ $value | humanizeDuration }} ago and has not happened. If cert-manager itself is down, every internal certificate expires within a day."
+
+    # -----------------------------------------------------------------
+    # Control-plane SD cards (etcd lives on them; Dec 20, 2026)
+    # SD cards have no SMART, so write latency is the health signal:
+    # a card that is wearing out or stalling shows it here first.
+    # -----------------------------------------------------------------
+    - name: control-plane-sd
+      rules:
+        - record: node:mmcblk0_write_latency_seconds:ratio_rate5m
+          expr: |
+            rate(node_disk_write_time_seconds_total{device="mmcblk0", node=~"allyrion|bettley|cargyll"}[5m])
+              / clamp_min(rate(node_disk_writes_completed_total{device="mmcblk0", node=~"allyrion|bettley|cargyll"}[5m]), 1e-9)
+
+        - alert: ControlPlaneSDWriteLatencyHigh
+          expr: node:mmcblk0_write_latency_seconds:ratio_rate5m > 0.1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "SD card on {{ $labels.node }} averages {{ $value | humanizeDuration }} per write"
+            description: "Average mmcblk0 write latency over 5 m has been above 100 ms for 10 m (normal is 2–3 ms; Dec 16–20 the worst single 5 m average was 142 ms, the worst 10 m stretch 22 ms). etcd's WAL fsyncs on this card, so expect slow applies and elections. Check the card (kernel mmc errors in `talosctl -n <ip> dmesg`) and plans/goldentooth-control-plane.md in small-council."
