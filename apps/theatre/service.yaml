@@ -14,3 +14,7 @@ spec:
       port: 8080
       targetPort: 8080
       protocol: TCP
+    - name: build-api
+      port: 8081
+      targetPort: 8081
+      protocol: TCP

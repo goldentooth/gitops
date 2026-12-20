@@ -12,6 +12,14 @@ spec:
   hostnames:
     - theatre.goldentooth.net
   rules:
+    # The build bot's API (lefford's builder; bearer token). Internal gateway only.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /builds/
+      backendRefs:
+        - name: goldentooth-theatre
+          port: 8081
     - backendRefs:
         - name: goldentooth-theatre
           port: 8080

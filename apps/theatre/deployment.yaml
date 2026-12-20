@@ -7,6 +7,10 @@ metadata:
     app: goldentooth-theatre
 spec:
   replicas: 1
+  # One process at a time on the PVC: the build store's lock and the DM poller's seen-list are
+  # per process, so a rolling update must not run two pods at once.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: goldentooth-theatre
@@ -76,9 +80,24 @@ spec:
               value: "https://darkdell.net/reading/feed.xml"
             - name: LOKI_URL
               value: "http://monitoring-loki.monitoring.svc:3100"
+            # The build bot (small-council plans/build-bot.md): lefford's builder pulls requests
+            # from /builds/* on its own port with this token. Test mode adds POST /builds/test,
+            # whose replies go to a file on the PVC and never to Bluesky (the builder's smoke test).
+            - name: THEATRE_BUILD_API_PORT
+              value: "8081"
+            - name: THEATRE_BUILD_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: theatre-secrets
+                  key: build-api-token
+            - name: THEATRE_BUILD_TEST
+              value: "1"
           ports:
             - name: mcp
               containerPort: 8080
+              protocol: TCP
+            - name: build-api
+              containerPort: 8081
               protocol: TCP
           livenessProbe:
             tcpSocket:
