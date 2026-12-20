@@ -7,6 +7,10 @@ metadata:
     app: goldentooth-theatre
 spec:
   replicas: 1
+  # One process at a time on the PVC: the build store's lock and the DM poller's seen-list are
+  # per process, so a rolling update must not run two pods at once.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: goldentooth-theatre
