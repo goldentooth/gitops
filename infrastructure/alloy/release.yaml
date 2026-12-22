@@ -236,6 +236,20 @@ spec:
               }
             }
 
+            // docker-registry: registry:2 logs a 404 for a blob or manifest
+            // it doesn't have at error, though asking is how a client learns
+            // what to push. Only those two codes; 500s, auth and other
+            // failures still flow. The cost: a pull of a missing tag is
+            // quiet here too (the pod's ImagePullBackOff still shows it).
+            stage.match {
+              selector = "{namespace=\"docker-registry\", container=\"registry\"}"
+
+              stage.drop {
+                expression          = "msg=\"response completed with error\" err\\.code=\"(blob|manifest) unknown\""
+                drop_counter_reason = "registry_not_found"
+              }
+            }
+
             // cilium-operator: Cilium 1.16's GAMMA controller logs "Unable
             // to translate resources" and "Reconciler error" with
             // error="model source can't be empty" for every Gateway-parented
