@@ -2,7 +2,7 @@
 # The GitHub App token service (source: goldentooth/github-app-token). Holds
 # the Downdelving App's key and mints one-hour installation tokens, only for
 # clients with a step-ca certificate whose CN is in ALLOWED_CLIENTS and that
-# step-ca issued through the provisioner CLIENT_PROVISIONER (RFD 0014, N1 and
+# step-ca issued through that client's own provisioner (RFD 0014, N1 and
 # N3). The server certificate is re-read on renewal; a new App key or
 # client CA needs `kubectl -n github-app-token rollout restart deploy/github-app-token`.
 apiVersion: apps/v1
@@ -58,11 +58,13 @@ spec:
               value: downdelving
             # Comma-separated certificate Common Names allowed to mint. The
             # .goldentooth.net suffix is because step-ca's x509 policy signs
-            # nothing else (infrastructure/pki/00-foundations/step-ca).
+            # nothing else (infrastructure/pki/00-foundations/step-ca). A name
+            # followed by "=provisioner" must come from that provisioner; a
+            # bare one from CLIENT_PROVISIONER.
             - name: ALLOWED_CLIENTS
-              value: downdelving-mac.goldentooth.net
-            # The step-ca provisioner a client certificate must come from (its
-            # step provisioner extension). "downdelving-mac" is used for the
+              value: downdelving-mac.goldentooth.net,downdelving-lefford.goldentooth.net=downdelving-lefford
+            # The step-ca provisioner a bare name's certificate must come from
+            # (its step provisioner extension). "downdelving-mac" is used for the
             # Mac alone (infrastructure/pki/00-foundations/step-ca); never set
             # "admin" or "acme" here, since step-issuer signs any name in any
             # namespace with "admin" (goldentooth/github-app-token#2). Images
