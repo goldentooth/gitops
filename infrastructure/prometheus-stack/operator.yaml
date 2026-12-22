@@ -343,3 +343,18 @@ spec:
       enabled: false
     kubeProxy:
       enabled: false
+    # etcd isn't a pod on Talos, so name the control planes. Talos etcd serves
+    # plain-HTTP metrics on :2381 only with cluster.etcd.extraArgs
+    # listen-metrics-urls (goldentooth/cluster), which takes effect at each
+    # control plane's next reboot. Merge this after all three expose :2381, or
+    # the default etcd rules (etcdMembersDown, etcdInsufficientMembers) fire.
+    kubeEtcd:
+      enabled: true
+      endpoints:
+        - 10.4.0.10
+        - 10.4.0.11
+        - 10.4.0.12
+      service:
+        enabled: true
+        port: 2381
+        targetPort: 2381
