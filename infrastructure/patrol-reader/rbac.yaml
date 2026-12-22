@@ -59,9 +59,10 @@ subjects:
 ---
 # Namespaced and by name: services/proxy would otherwise reach every service.
 # The name in a proxy URL carries the port, so resourceNames does too.
-# CHECK BEFORE MERGING: RBAC can't limit paths, so this allows any GET on those
-# ports. Loki may serve /ingester/shutdown and /flush on GET (unverified), which
-# would let this "reader" stop Loki.
+# RBAC can't limit paths, so this allows any GET on these ports. Loki is not
+# here: it serves /flush and /ingester/shutdown on GET, which would let this
+# "reader" stop its ingester. Loki reads need a path-filtered route instead.
+# Alertmanager's GET surface is read-only.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -71,7 +72,6 @@ rules:
   - apiGroups: [""]
     resources: ["services/proxy"]
     resourceNames:
-      - "monitoring-loki:3100"
       - "monitoring-kube-prometheus-alertmanager:9093"
     verbs: ["get"]
 ---
