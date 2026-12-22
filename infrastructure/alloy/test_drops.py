@@ -32,4 +32,5 @@ def test_keeps_real_failures():
     assert not dropped(line("error notifying frontend about finished query", refused))
     assert not dropped(line("error processing requests from scheduler", refused))
     assert not dropped(line("error health checking", "err=EOF"))
+    assert not dropped(line("error notifying scheduler about finished query", 'err="unexpected EOF"'))
     assert not dropped(line("error flushing chunks", CANCELED))
