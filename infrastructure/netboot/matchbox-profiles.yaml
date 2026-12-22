@@ -6,6 +6,13 @@
 #
 # The generic_id value must match a key in the talos-machine-configs
 # Secret (e.g. "allyrion.yaml" -> Secret key "allyrion.yaml").
+#
+# "boot": {} is deliberately empty; don't add a kernel. Netboot here goes over
+# TFTP (GRUB on the Pi 4s, direct kernel load on the Pi 5s) and only fetches
+# /generic from matchbox; nothing here uses /ipxe or /grub. But without a boot
+# object, a stray /ipxe request for a grouped MAC logs "nil pointer evaluating
+# NetBoot.Kernel". With it, matchbox should answer with a script that names no
+# kernel, which boots nothing.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -14,36 +21,36 @@ metadata:
 data:
   # --- Control plane nodes ---
   talos-allyrion.json: |
-    {"id":"talos-allyrion","name":"Talos - allyrion (control plane)","generic_id":"allyrion.yaml"}
+    {"id":"talos-allyrion","name":"Talos - allyrion (control plane)","generic_id":"allyrion.yaml","boot":{}}
   talos-bettley.json: |
-    {"id":"talos-bettley","name":"Talos - bettley (control plane)","generic_id":"bettley.yaml"}
+    {"id":"talos-bettley","name":"Talos - bettley (control plane)","generic_id":"bettley.yaml","boot":{}}
   talos-cargyll.json: |
-    {"id":"talos-cargyll","name":"Talos - cargyll (control plane)","generic_id":"cargyll.yaml"}
+    {"id":"talos-cargyll","name":"Talos - cargyll (control plane)","generic_id":"cargyll.yaml","boot":{}}
   # --- Worker nodes (Pi 4B) ---
   talos-dalt.json: |
-    {"id":"talos-dalt","name":"Talos - dalt","generic_id":"dalt.yaml"}
+    {"id":"talos-dalt","name":"Talos - dalt","generic_id":"dalt.yaml","boot":{}}
   talos-erenford.json: |
-    {"id":"talos-erenford","name":"Talos - erenford","generic_id":"erenford.yaml"}
+    {"id":"talos-erenford","name":"Talos - erenford","generic_id":"erenford.yaml","boot":{}}
   talos-fenn.json: |
-    {"id":"talos-fenn","name":"Talos - fenn","generic_id":"fenn.yaml"}
+    {"id":"talos-fenn","name":"Talos - fenn","generic_id":"fenn.yaml","boot":{}}
   talos-gardener.json: |
-    {"id":"talos-gardener","name":"Talos - gardener","generic_id":"gardener.yaml"}
+    {"id":"talos-gardener","name":"Talos - gardener","generic_id":"gardener.yaml","boot":{}}
   talos-harlton.json: |
-    {"id":"talos-harlton","name":"Talos - harlton","generic_id":"harlton.yaml"}
+    {"id":"talos-harlton","name":"Talos - harlton","generic_id":"harlton.yaml","boot":{}}
   talos-inchfield.json: |
-    {"id":"talos-inchfield","name":"Talos - inchfield","generic_id":"inchfield.yaml"}
+    {"id":"talos-inchfield","name":"Talos - inchfield","generic_id":"inchfield.yaml","boot":{}}
   talos-jast.json: |
-    {"id":"talos-jast","name":"Talos - jast","generic_id":"jast.yaml"}
+    {"id":"talos-jast","name":"Talos - jast","generic_id":"jast.yaml","boot":{}}
   talos-karstark.json: |
-    {"id":"talos-karstark","name":"Talos - karstark","generic_id":"karstark.yaml"}
+    {"id":"talos-karstark","name":"Talos - karstark","generic_id":"karstark.yaml","boot":{}}
   talos-lipps.json: |
-    {"id":"talos-lipps","name":"Talos - lipps","generic_id":"lipps.yaml"}
+    {"id":"talos-lipps","name":"Talos - lipps","generic_id":"lipps.yaml","boot":{}}
   # --- Worker nodes (Pi 5) ---
   talos-manderly.json: |
-    {"id":"talos-manderly","name":"Talos - manderly","generic_id":"manderly.yaml"}
+    {"id":"talos-manderly","name":"Talos - manderly","generic_id":"manderly.yaml","boot":{}}
   talos-norcross.json: |
-    {"id":"talos-norcross","name":"Talos - norcross","generic_id":"norcross.yaml"}
+    {"id":"talos-norcross","name":"Talos - norcross","generic_id":"norcross.yaml","boot":{}}
   talos-oakheart.json: |
-    {"id":"talos-oakheart","name":"Talos - oakheart","generic_id":"oakheart.yaml"}
+    {"id":"talos-oakheart","name":"Talos - oakheart","generic_id":"oakheart.yaml","boot":{}}
   talos-payne.json: |
-    {"id":"talos-payne","name":"Talos - payne","generic_id":"payne.yaml"}
+    {"id":"talos-payne","name":"Talos - payne","generic_id":"payne.yaml","boot":{}}
