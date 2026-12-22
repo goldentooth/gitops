@@ -308,9 +308,9 @@ spec:
 
     controller:
       type: daemonset
-      # A quarter of the nodes at a time. One at a time took ~9 minutes across
-      # 17 nodes, holding the infrastructure and apps Kustomizations. A node
-      # waiting on its new pod loses nothing: positions are on the host.
+      # 25% rounds up: 5 of 17 nodes at a time. One at a time took ~9 minutes,
+      # holding the infrastructure and apps Kustomizations. Positions are on
+      # the host, so a short gap while a pod restarts is normally caught up.
       updateStrategy:
         type: RollingUpdate
         rollingUpdate:
