@@ -27,8 +27,8 @@ spec:
           labels:
             severity: critical
           annotations:
-            summary: "pds-watch has no record of ever succeeding"
-            description: "No last-success series for pds/pds-watch for 1 h: the CronJob is missing or has never succeeded, or kube-state-metrics isn't being scraped."
+            summary: "pds-watch's last-success series is missing"
+            description: "No last-success series for pds/pds-watch for 1 h: the CronJob is missing or has never succeeded, or kube-state-metrics isn't being scraped. Expected after recreating the CronJob, until its first successful scheduled run."
         - alert: PDSWatchJobFailed
           expr: kube_job_status_failed{namespace="pds",job_name=~"pds-watch-.*"} > 0
           for: 5m
