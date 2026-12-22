@@ -266,6 +266,19 @@ spec:
               }
             }
 
+            // Loki: a client (Grafana, logwatch, an agent's curl) that drops
+            // a query leaves the querier and scheduler logging the hang-up at
+            // error, ~10 an hour (2026-12-19). Only EOF and "context
+            // canceled" on these messages; other errors still flow.
+            stage.match {
+              selector = "{namespace=\"monitoring\", container=\"loki\"}"
+
+              stage.drop {
+                expression          = "msg=\"error notifying scheduler about finished query\".* err=EOF( |$)|msg=\"(error notifying (scheduler|frontend) about finished query|error processing requests from scheduler|error health checking)\".* err=\"rpc error: code = Canceled desc = context canceled\""
+                drop_counter_reason = "loki_query_cancelled"
+              }
+            }
+
             stage.static_labels {
               values = {
                 job = "kubernetes-pods",
