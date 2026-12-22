@@ -27,4 +27,5 @@ resources:
   - nic-watchdog
   - metrics-server
   - reloader
+  - patrol-reader   # read-only identity for the council's patrols
 patches:
