@@ -308,6 +308,13 @@ spec:
 
     controller:
       type: daemonset
+      # A quarter of the nodes at a time. One at a time took ~9 minutes across
+      # 17 nodes, holding the infrastructure and apps Kustomizations. A node
+      # waiting on its new pod loses nothing: positions are on the host.
+      updateStrategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxUnavailable: 25%
       # Control planes (kube-apiserver logs) and velaryon (gpu taint) too.
       tolerations:
         - operator: Exists
