@@ -202,7 +202,8 @@ spec:
                 sigv4:
                   region: us-east-1
                 subject: '[goldentooth] {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}'
-                send_resolved: true
+                # Firing only: a RESOLVED mail is a success notice.
+                send_resolved: false
           - name: 'phone-critical'
             webhook_configs:
               # Full URL (topic + templated title/message, template=1, priority=high) lives
