@@ -42,13 +42,15 @@ data:
         -e "s|RCLONE_AWS_SECRET_KEY|$AWS_SECRET_ACCESS_KEY|" \
         /etc/backup/rclone.conf > /tmp/rclone.conf
 
-    # Sync to SeaweedFS
+    # Back up to SeaweedFS. It keeps no versions, so actors/ and blocks/ are
+    # copied, not synced: a file lost from the PDS volume stays in the backup.
+    # Files of deleted accounts and records therefore stay too, until removed by hand.
     echo "Syncing to SeaweedFS S3..."
     rclone sync /tmp/backup/db/ seaweedfs:pds-backup/db/ --config /tmp/rclone.conf
-    rclone sync /tmp/backup/actors/ seaweedfs:pds-backup/actors/ --config /tmp/rclone.conf
-    rclone sync /pds/blocks/ seaweedfs:pds-backup/blocks/ --config /tmp/rclone.conf
+    rclone copy /tmp/backup/actors/ seaweedfs:pds-backup/actors/ --config /tmp/rclone.conf
+    rclone copy /pds/blocks/ seaweedfs:pds-backup/blocks/ --config /tmp/rclone.conf
 
-    # Sync to AWS S3
+    # Sync to AWS S3 (versioned: a deleted file is recoverable for 30 days)
     echo "Syncing to AWS S3..."
     rclone sync /tmp/backup/db/ aws:goldentooth-pds-backup/db/ --config /tmp/rclone.conf
     rclone sync /tmp/backup/actors/ aws:goldentooth-pds-backup/actors/ --config /tmp/rclone.conf
