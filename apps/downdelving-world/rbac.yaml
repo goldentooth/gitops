@@ -45,3 +45,96 @@ subjects:
   - kind: ServiceAccount
     name: downdelving-player
     namespace: downdelving-world
+---
+# The two identities Downdelving's loops use from lefford (infra/loops/lefford
+# in ndouglas/small-council). Their tokens go straight into root-only files
+# there. Revoke one by deleting its ServiceAccount.
+#
+# play-minter may ask for a token for downdelving-player, and nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: downdelving-play-minter
+  namespace: downdelving-world
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: downdelving-play-minter
+  namespace: downdelving-world
+  annotations:
+    kubernetes.io/service-account.name: downdelving-play-minter
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: downdelving-play-minter
+  namespace: downdelving-world
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["downdelving-player"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: downdelving-play-minter
+  namespace: downdelving-world
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: downdelving-play-minter
+subjects:
+  - kind: ServiceAccount
+    name: downdelving-play-minter
+    namespace: downdelving-world
+---
+# deployer may read world-0 and its log, and delete it so that it restarts.
+# Flux applies a merged image line by itself; nothing here touches Flux.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: downdelving-deployer
+  namespace: downdelving-world
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: downdelving-deployer
+  namespace: downdelving-world
+  annotations:
+    kubernetes.io/service-account.name: downdelving-deployer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: downdelving-deployer
+  namespace: downdelving-world
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    resourceNames: ["world-0"]
+    verbs: ["get", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    resourceNames: ["world-0"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: downdelving-deployer
+  namespace: downdelving-world
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: downdelving-deployer
+subjects:
+  - kind: ServiceAccount
+    name: downdelving-deployer
+    namespace: downdelving-world
