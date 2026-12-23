@@ -209,6 +209,18 @@ spec:
                 expression          = "stopping tailer.*error=\\\"file does not exist\\\""
                 drop_counter_reason = "alloy_tailed_file_removed_with_pod"
               }
+
+              // The position timer reports the same event as a failed stat
+              // (err=stat /var/log/pods/.../N.log, as the Night's Watch
+              // filed it; the key may be err or error and the value quoted,
+              // so the pattern takes both; ends "no such file or
+              // directory") when the file goes between polls; seen for the
+              // */5 dns-sanity job's pods, whose logs go with each finished
+              // Job. Only a stat of a pod log that is gone is dropped.
+              stage.drop {
+                expression          = "error getting tail position and/or size, stopping tailer.*err(or)?=\\\"?stat /var/log/pods/.*no such file or directory"
+                drop_counter_reason = "alloy_tailed_file_stat_removed_with_pod"
+              }
             }
 
             // MetalLB speakers: memberlist join and ping failures while
