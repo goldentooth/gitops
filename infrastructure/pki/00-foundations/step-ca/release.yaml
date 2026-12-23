@@ -213,6 +213,33 @@ spec:
                           "keyUsage": ["digitalSignature"],
                           "extKeyUsage": ["clientAuth"]
                         }
+                # The same for Downdelving's loops on lefford, with their own key:
+                # it can only ever sign downdelving-lefford.goldentooth.net. The
+                # private half was made on lefford and stays there, root's alone,
+                # in /etc/council/downdelving/app-provisioner-key.
+                - type: JWK
+                  name: downdelving-lefford
+                  key:
+                    use: sig
+                    kty: EC
+                    kid: "p9uP621727u9zFxUxeUWMxWglH-_oV2hgIrhND0O2WU"
+                    crv: P-256
+                    alg: ES256
+                    x: "PWX37uNhH5ckzLb7yrAOOGLoU5XgPhL1ZJSGfo9GD7Q"
+                    y: "gCu6jH9rpj1p3IbSGdlNg1PLMVGEyYNxB3nhuOOL5pc"
+                  claims:
+                    defaultTLSCertDuration: 24h
+                    maxTLSCertDuration: 24h
+                    minTLSCertDuration: 5m
+                  options:
+                    x509:
+                      template: |
+                        {
+                          "subject": {"commonName": "downdelving-lefford.goldentooth.net"},
+                          "sans": [{"type": "dns", "value": "downdelving-lefford.goldentooth.net"}],
+                          "keyUsage": ["digitalSignature"],
+                          "extKeyUsage": ["clientAuth"]
+                        }
                 # SSH certificates (infra/ssh-ca in ndouglas/small-council).
                 # Like downdelving-mac: public key only, no encryptedKey and no
                 # password; the private keys were made on the Mac and stay in
