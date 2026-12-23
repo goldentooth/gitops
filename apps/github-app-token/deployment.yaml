@@ -43,7 +43,7 @@ spec:
           # both below as <tag>@sha256:<digest>. Or ask the registry:
           #   docker buildx imagetools inspect ghcr.io/goldentooth/github-app-token:<tag>
           # The tag is for humans; the kubelet pulls by the digest alone.
-          image: ghcr.io/goldentooth/github-app-token:13-23e4d484efc59ec45d88cba0620b544534b3f2fd@sha256:4e3f6845671bb5f974db0897bb900a28a1384a1eaefff80c2d3e1d8b169f655c
+          image: ghcr.io/goldentooth/github-app-token:15-a4811784b911e1101bbbcf00fab7abe887b1146b@sha256:b217e502c0699cccb0a2eff3b42eb40e26977890422f5c17d1503d2909e49551
           imagePullPolicy: IfNotPresent
           securityContext:
             readOnlyRootFilesystem: true

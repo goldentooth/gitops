@@ -222,11 +222,11 @@ spec:
                   key:
                     use: sig
                     kty: EC
-                    kid: "DOWNDELVING-LEFFORD-KID"
+                    kid: "p9uP621727u9zFxUxeUWMxWglH-_oV2hgIrhND0O2WU"
                     crv: P-256
                     alg: ES256
-                    x: "DOWNDELVING-LEFFORD-X"
-                    y: "DOWNDELVING-LEFFORD-Y"
+                    x: "PWX37uNhH5ckzLb7yrAOOGLoU5XgPhL1ZJSGfo9GD7Q"
+                    y: "gCu6jH9rpj1p3IbSGdlNg1PLMVGEyYNxB3nhuOOL5pc"
                   claims:
                     defaultTLSCertDuration: 24h
                     maxTLSCertDuration: 24h
