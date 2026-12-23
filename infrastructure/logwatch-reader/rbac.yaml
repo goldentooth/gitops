@@ -1,6 +1,6 @@
 ---
 # The log watch on lefford (infra/patrols/lefford in ndouglas/small-council),
-# with exactly the calls it makes: seven kinds listed, and Loki's range query
+# with exactly the calls it makes: eight kinds listed, and Loki's range query
 # through loki-reader. No get, no watch, no write, no Secrets, no logs.
 # The world watch needs nothing here: it asks prometheus.goldentooth.net.
 # patrol-reader is apart from this one: it is for the weekly sweep and health
