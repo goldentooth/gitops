@@ -28,4 +28,5 @@ resources:
   - metrics-server
   - reloader
   - patrol-reader   # read-only identity for the council's patrols
+  - logwatch-reader # the log watch's own identity, and its one door to Loki
 patches:

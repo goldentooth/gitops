@@ -1,0 +1,81 @@
+---
+# The log watch on lefford (infra/patrols/lefford in ndouglas/small-council),
+# with exactly the calls it makes: seven kinds listed, and Loki's range query
+# through loki-reader. No get, no watch, no write, no Secrets, no logs.
+# The world watch needs nothing here: it asks prometheus.goldentooth.net.
+# patrol-reader is apart from this one: it is for the weekly sweep and health
+# check, and may read more.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: logwatch-reader
+automountServiceAccountToken: false
+---
+# A long-lived token for the kubeconfig on lefford. Revoke it by removing the
+# ServiceAccount from git; deleting only this Secret gets it a new token.
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: logwatch-reader
+  annotations:
+    kubernetes.io/service-account.name: logwatch-reader
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: logwatch-reader
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "pods"]
+    verbs: ["list"]
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources: ["kustomizations"]
+    verbs: ["list"]
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    verbs: ["list"]
+  - apiGroups: ["source.toolkit.fluxcd.io"]
+    resources: ["gitrepositories", "helmrepositories", "ocirepositories"]
+    verbs: ["list"]
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: logwatch-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: logwatch-reader
+subjects:
+  - kind: ServiceAccount
+    name: logwatch-reader
+    namespace: monitoring
+---
+# One service, by name and port, and only GET: never monitoring-loki itself,
+# where a GET can stop the ingester.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: logwatch-reader
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames: ["loki-reader:8080"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: logwatch-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: logwatch-reader
+subjects:
+  - kind: ServiceAccount
+    name: logwatch-reader
+    namespace: monitoring

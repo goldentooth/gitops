@@ -1,0 +1,71 @@
+---
+# See nginx.conf. No route leads here: the log watch comes through the
+# apiserver's service proxy with its own token (rbac.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loki-reader
+  labels:
+    app: loki-reader
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loki-reader
+  template:
+    metadata:
+      labels:
+        app: loki-reader
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
+          command: ["nginx", "-c", "/etc/loki-reader/nginx.conf", "-g", "daemon off;"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki-reader
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: loki-reader
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki-reader
+spec:
+  selector:
+    app: loki-reader
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
