@@ -17,6 +17,9 @@ spec:
     metadata:
       labels:
         app: pds
+      annotations:
+        # The pod reads pds-env only when it starts; change this to restart it after a Secret change.
+        kubectl.kubernetes.io/restartedAt: "2026-12-23T19:40:00-05:00"
     spec:
       nodeSelector:
         node.kubernetes.io/disk-type: nvme
