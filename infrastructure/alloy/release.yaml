@@ -209,6 +209,16 @@ spec:
                 expression          = "stopping tailer.*error=\\\"file does not exist\\\""
                 drop_counter_reason = "alloy_tailed_file_removed_with_pod"
               }
+
+              // Same cause, other wording: the position timer's stat on a
+              // rotated or deleted container log (seen 2026-12-24 on
+              // node-exporter's log) reports "file already closed" while it
+              // stops that tailer. Only that message is dropped; other
+              // tailer errors still flow.
+              stage.drop {
+                expression          = "position timer: error getting tail position and/or size, stopping tailer.*file already closed"
+                drop_counter_reason = "alloy_tailed_file_closed_on_rotation"
+              }
             }
 
             // MetalLB speakers: memberlist join and ping failures while
