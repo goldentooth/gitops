@@ -209,6 +209,17 @@ spec:
                 expression          = "stopping tailer.*error=\\\"file does not exist\\\""
                 drop_counter_reason = "alloy_tailed_file_removed_with_pod"
               }
+
+              // Same cause, found by the position timer: it stats the file
+              // after the pod's log was removed (git-sync logs, 2026-12-26).
+              // Only a missing pod log file is dropped. The key (err or
+              // error) and the quote are matched loosely: the raw line was
+              // not available when this was written, so check it against
+              // {namespace="monitoring",container="alloy"} |= "position timer".
+              stage.drop {
+                expression          = "position timer: error getting tail position and/or size, stopping tailer.*err(or)?=\\\"?stat /var/log/pods/[^\\\" ]+\\.log: no such file or directory"
+                drop_counter_reason = "alloy_position_timer_file_removed"
+              }
             }
 
             // MetalLB speakers: memberlist join and ping failures while
