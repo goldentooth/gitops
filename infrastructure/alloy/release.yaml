@@ -231,6 +231,14 @@ spec:
                 expression          = "position timer: error getting tail position and/or size, stopping tailer.*file already closed"
                 drop_counter_reason = "alloy_tailed_file_closed_on_rotation"
               }
+
+              // Same cause, other wording: the file is gone before the
+              // first stat ("failed to tail file, stat failed err=stat
+              // /var/log/pods/...: no such file or directory").
+              stage.drop {
+                expression          = "failed to tail file, stat failed.*no such file or directory"
+                drop_counter_reason = "alloy_tail_stat_file_removed_with_pod"
+              }
             }
 
             // MetalLB speakers: memberlist join and ping failures while
