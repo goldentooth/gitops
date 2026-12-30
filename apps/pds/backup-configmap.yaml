@@ -45,13 +45,13 @@ data:
     # Back up to SeaweedFS. It keeps no versions, so actors/ and blocks/ are
     # copied, not synced: a file lost from the PDS volume stays in the backup.
     # Files of deleted accounts and records therefore stay too, until removed by hand.
-    echo "Syncing to SeaweedFS S3..."
+    echo "SeaweedFS S3: syncing db, copying actors and blocks (nothing removed)..."
     rclone sync /tmp/backup/db/ seaweedfs:pds-backup/db/ --config /tmp/rclone.conf
     rclone copy /tmp/backup/actors/ seaweedfs:pds-backup/actors/ --config /tmp/rclone.conf
     rclone copy /pds/blocks/ seaweedfs:pds-backup/blocks/ --config /tmp/rclone.conf
 
     # Sync to AWS S3 (versioned: a deleted file is recoverable for 30 days)
-    echo "Syncing to AWS S3..."
+    echo "AWS S3: syncing db, actors and blocks (versioned)..."
     rclone sync /tmp/backup/db/ aws:goldentooth-pds-backup/db/ --config /tmp/rclone.conf
     rclone sync /tmp/backup/actors/ aws:goldentooth-pds-backup/actors/ --config /tmp/rclone.conf
     rclone sync /pds/blocks/ aws:goldentooth-pds-backup/blocks/ --config /tmp/rclone.conf
