@@ -1,6 +1,9 @@
 ---
 # Gatus configuration — declarative endpoint monitoring with status page.
 # Monitors cluster services, external websites, and infrastructure.
+# No alerting block: nobody subscribes to a Gatus ntfy topic. Gatus is the status page only. Of these checks,
+# just the two external sites are alerted on (blackbox WebsiteDown, email and phone); the in-cluster checks
+# show on the page and in the scraped Gatus metrics but page nobody.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -17,16 +20,6 @@ data:
     ui:
       title: Goldentooth Cluster Status
       header: Goldentooth
-
-    alerting:
-      ntfy:
-        url: http://ntfy.ntfy.svc.cluster.local
-        topic: gatus-alerts
-        priority: 3
-        default-alert:
-          failure-threshold: 3
-          success-threshold: 2
-          send-on-resolved: true
 
     endpoints:
       - name: goldentooth.net
@@ -52,8 +45,6 @@ data:
         conditions:
           - "[STATUS] == 200"
           - "[BODY].database == ok"
-        alerts:
-          - type: ntfy
 
       - name: Prometheus
         group: cluster
@@ -61,8 +52,6 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] == 200"
-        alerts:
-          - type: ntfy
 
       - name: Alertmanager
         group: cluster
@@ -70,8 +59,6 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] == 200"
-        alerts:
-          - type: ntfy
 
       - name: Loki
         group: cluster
@@ -79,8 +66,6 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] == 200"
-        alerts:
-          - type: ntfy
 
       - name: Docker Registry
         group: cluster
@@ -90,8 +75,6 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] < 500"
-        alerts:
-          - type: ntfy
 
       - name: Step CA
         group: cluster
@@ -101,8 +84,6 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] == 200"
-        alerts:
-          - type: ntfy
 
       - name: Kubernetes API
         group: infrastructure
@@ -112,8 +93,6 @@ data:
         interval: 1m
         conditions:
           - "[STATUS] == any(200, 401)"
-        alerts:
-          - type: ntfy
 
       - name: Blackbox Exporter
         group: cluster
@@ -121,8 +100,6 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] == 200"
-        alerts:
-          - type: ntfy
 
       - name: httpbin
         group: apps
@@ -130,8 +107,6 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] == 200"
-        alerts:
-          - type: ntfy
 
       - name: ntfy
         group: apps
@@ -139,8 +114,6 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] == 200"
-        alerts:
-          - type: ntfy
 
       - name: JupyterLab
         group: apps
@@ -148,5 +121,3 @@ data:
         interval: 2m
         conditions:
           - "[STATUS] < 400"
-        alerts:
-          - type: ntfy
