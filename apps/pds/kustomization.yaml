@@ -5,6 +5,7 @@ resources:
   - namespace.yaml
   - pvc.yaml
   - secret.yaml
+  - smtp-secret.yaml
   - deployment.yaml
   - service.yaml
   - backup-configmap.yaml

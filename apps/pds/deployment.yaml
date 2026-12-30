@@ -58,6 +58,17 @@ spec:
             # (small-council infra/mail/README.md) filed to Goldentooth/PDS, kept unread.
             - name: PDS_CONTACT_EMAIL_ADDRESS
               value: "pds@goldentooth.net"
+            # Outgoing mail (email confirmation, password reset) through Fastmail's SMTP
+            # over TLS. The URL holds the login and an SMTP-only app password, so it
+            # lives in the pds-smtp Secret (smtp-secret.yaml, SOPS). Percent-encode
+            # any @ or other special character in the login or password.
+            - name: PDS_EMAIL_SMTP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: pds-smtp
+                  key: PDS_EMAIL_SMTP_URL
+            - name: PDS_EMAIL_FROM_ADDRESS
+              value: "pds@goldentooth.net"
             - name: PDS_CRAWLERS
               value: "https://bsky.network"
             # Sign-up needs an invite code. With open registration, spammers created 1,036
