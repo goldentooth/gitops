@@ -34,6 +34,11 @@ spec:
               args:
                 - |
                   set -e
+                  # A missing or empty database means the volume is not what it
+                  # should be; stop here so no empty copy is made or uploaded.
+                  for f in /pds/account.sqlite /pds/sequencer.sqlite; do
+                    [ -s "$f" ] || { echo "refusing to back up: $f is missing or empty" >&2; exit 1; }
+                  done
                   mkdir -p /tmp/backup/db /tmp/backup/actors
                   sqlite3 /pds/account.sqlite ".backup /tmp/backup/db/account.sqlite"
                   sqlite3 /pds/sequencer.sqlite ".backup /tmp/backup/db/sequencer.sqlite"
