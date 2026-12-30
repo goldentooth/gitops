@@ -6,6 +6,13 @@ metadata:
   name: mcp
   namespace: flux-system
 spec:
+  # Suspended 2026-12-29: the registry takes pushes without a login, and this
+  # automation commits the highest-numbered <n>-<hex> tag to main every 5
+  # minutes, so anyone who can push a tag could get an image rolled out.
+  # To resume: set suspend: false (or delete the line) once pushes to the
+  # registry need a login, and confirm with `flux get image update mcp`.
+  # To roll out a new image meanwhile, set the tag in deployment.yaml by hand.
+  suspend: true
   interval: 5m
   sourceRef:
     kind: GitRepository
