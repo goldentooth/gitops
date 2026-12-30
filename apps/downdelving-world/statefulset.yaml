@@ -53,7 +53,7 @@ spec:
         - name: server
           # Filled in by controller/owner-bin/push-gt-world from the digest
           # push-gt-image printed.
-          image: registry.goldentooth.net/downdelving-server:2bb4909f49d8-wd36e337355f8@sha256:e5f7dbe85722e349632b3eb967e339247f8d4a8e4be210ed53002e463565ea30
+          image: registry.goldentooth.net/downdelving-server:2c9287537e60-w94bdd989deb5@sha256:33ba3b71a0b48d44d673e6d2bf16433c1fb3e292b44e50879b440eb542249a26
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 10001
