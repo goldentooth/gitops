@@ -253,6 +253,15 @@ spec:
         database:
           wal: true
           query_retries: 3   # default 0: a locked query outside a transaction isn't retried
+        # Grafana 11.6 logs at error level "Failed to read all Amazon
+        # Prometheus data sources" and "Failed to fetch usage stats from
+        # provider" (err=plugin ... not found) when it gathers usage stats;
+        # the Amazon Prometheus plugin it looks for is not bundled, and there
+        # are no such datasources here. Nothing reads these stats, so stop the
+        # usage reporting. A TRIAL: unconfirmed that no other path gathers
+        # them; close only after a full log window with none of these lines.
+        analytics:
+          reporting_enabled: false
       admin:
         existingSecret: "grafana-admin-credentials"
         userKey: "user"         # Key in secret containing username
