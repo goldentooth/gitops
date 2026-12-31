@@ -209,6 +209,15 @@ spec:
                 expression          = "stopping tailer.*error=\\\"file does not exist\\\""
                 drop_counter_reason = "alloy_tailed_file_removed_with_pod"
               }
+
+              // The position timer races the tailer's own close: it stat()s
+              // a finished init container's log (e.g. apply-sysctl-overwrites)
+              // whose handle is already closed, and the tailer was stopping
+              // anyway. Benign; other position-timer errors still flow.
+              stage.drop {
+                expression          = "position timer: error getting tail position and/or size, stopping tailer.*file already closed"
+                drop_counter_reason = "alloy_position_timer_file_closed"
+              }
             }
 
             // MetalLB speakers: memberlist join and ping failures while
