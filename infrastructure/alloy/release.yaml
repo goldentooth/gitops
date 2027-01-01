@@ -225,6 +225,26 @@ spec:
               }
             }
 
+            // MetalLB controller: the Service status write loses an
+            // optimistic-concurrency race with another writer (Cilium's
+            // gateway controller updates the same Service) and is retried;
+            // the address stays assigned (2 seen in 6h, 2027-01-01; not
+            // checked against the Service's resourceVersion, so look again
+            // if the count grows, and at the next MetalLB or Cilium
+            // upgrade). Only the Service "object has been modified"
+            // conflict is dropped; other update failures still flow. The
+            // expression is the conflict text alone because the JSON logger
+            // may put fields in either order; the raw line was not
+            // captured, so confirm the drop counter rises.
+            stage.match {
+              selector = "{namespace=\"metallb-system\", container=\"controller\"}"
+
+              stage.drop {
+                expression          = "Operation cannot be fulfilled on services .*the object has been modified"
+                drop_counter_reason = "metallb_service_update_conflict"
+              }
+            }
+
             // cert-manager: an info-level conflict retry, normal with the
             // 2h canary and 24h step-ca certificates (~100 a day).
             stage.match {
