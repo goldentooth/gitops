@@ -201,12 +201,19 @@ spec:
 
             // Alloy itself: a pod's log file disappears with the pod, often
             // before discovery drops the target, and the tailer reports it
-            // at error level. Expected whenever a pod is deleted.
+            // at error level. Expected whenever a pod is deleted. Two forms:
+            // error="file does not exist", and the position timer's
+            // "error getting tail position and/or size, stopping tailer
+            // err=stat <path>: no such file or directory" (2027-01-01, a
+            // seaweedfs pod's rotated log; the key may be err or error and
+            // the value quoted or not, so the pattern takes both; the
+            // raw line was not available when written). Only the stat-of-a-vanished-file
+            // cause is dropped; other tailer errors still flow.
             stage.match {
               selector = "{namespace=\"monitoring\", container=\"alloy\"}"
 
               stage.drop {
-                expression          = "stopping tailer.*error=\\\"file does not exist\\\""
+                expression          = "stopping tailer.*err(or)?=\\\"?(file does not exist|stat [^ \\\"]+: (no such file or directory|file does not exist))"
                 drop_counter_reason = "alloy_tailed_file_removed_with_pod"
               }
             }
